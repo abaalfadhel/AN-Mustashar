@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080b0a"><meta name="apple-mobile-web-app-capable" content="yes"><title>AN-Mustashar | Broadcast Display</title>
+<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b0a;color:#f4f0e5;font-family:system-ui,sans-serif}body{display:grid;place-items:center}#stage{position:relative;width:100vw;height:100dvh;max-width:56.25dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#18352b 0,#0b1712 46%,#050807 100%)}#fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(110px,35vw,210px);filter:drop-shadow(0 0 30px #c5a64a66)}#caption{position:absolute;bottom:8%;left:7%;right:7%;text-align:center;font-size:clamp(16px,4vw,24px);line-height:1.6;text-shadow:0 2px 12px #000;opacity:.9}#status{position:absolute;top:env(safe-area-inset-top,12px);left:0;right:0;text-align:center;color:#c5a64a;font-size:12px;letter-spacing:.08em}</style></head>
+<body><main id="stage"><div id="fallback" aria-hidden="true">🤖</div><div id="status">AN-MUSTASHAR</div><div id="caption"></div></main>
+<script>
+const q=new URLSearchParams(location.search),api=(q.get("api")||"").replace(/\/+$/,""),session=q.get("session")||"",pair=q.get("pair")||"";
+const status=document.querySelector("#status"),caption=document.querySelector("#caption");let ws,audio;
+function connect(){if(!api||!session||!pair){status.textContent="بانتظار ربط الجهاز من لوحة التحكم";return}
+const u=new URL(api);u.protocol=u.protocol==="https:"?"wss:":"ws:";u.pathname="/ws/sessions/"+encodeURIComponent(session);ws=new WebSocket(u);
+ws.onopen=()=>ws.send(JSON.stringify({role:"display",pair_code:pair}));
+ws.onmessage=async e=>{const d=JSON.parse(e.data);
+if(d.type==="connected")status.textContent="AN-MUSTASHAR • CONNECTED";
+if(d.type==="speech"){caption.textContent=d.text||"";if(audio){audio.pause();URL.revokeObjectURL(audio.src)}const bytes=Uint8Array.from(atob(d.audio_base64),c=>c.charCodeAt(0));audio=new Audio(URL.createObjectURL(new Blob([bytes],{type:d.audio_mime||"audio/mpeg"})));audio.onplay=()=>status.textContent="AN-MUSTASHAR • SPEAKING";audio.onended=()=>status.textContent="AN-MUSTASHAR • READY";try{await audio.play()}catch{status.textContent="اضغط الشاشة مرة للسماح بالصوت"}}
+if(d.type==="state")status.textContent="AN-MUSTASHAR • "+String(d.state).toUpperCase();
+if(d.type==="control"){if(audio)audio.pause();status.textContent="AN-MUSTASHAR • PAUSED"}
+if(d.type==="error"){caption.textContent=d.message||"حدث خطأ";status.textContent="AN-MUSTASHAR • ERROR"}};
+ws.onclose=()=>{status.textContent="انقطع الاتصال • إعادة المحاولة";setTimeout(connect,2500)}}
+document.addEventListener("pointerdown",()=>{if(audio&&audio.paused)audio.play().catch(()=>{})},{once:true});connect();
+</script></body></html>
