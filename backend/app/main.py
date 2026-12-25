@@ -288,16 +288,28 @@ async def start_telegram_controller():
     if not settings.telegram_bot_token or not settings.telegram_owner_id:
         logger.info("Telegram controller disabled: token or owner ID is not configured.")
         return
-    telegram_application = Application.builder().token(settings.telegram_bot_token).build()
-    telegram_application.add_handler(CommandHandler("start", telegram_start_command))
-    telegram_application.add_handler(CommandHandler("status", lambda u, c: telegram_status_command(u, c)))
-    telegram_application.add_handler(CallbackQueryHandler(telegram_callback))
-    telegram_application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, telegram_text_message))
-    await telegram_application.initialize()
-    await telegram_application.start()
-    if telegram_application.updater:
-        await telegram_application.updater.start_polling(drop_pending_updates=True)
-    logger.info("Telegram owner controller started.")
+    try:
+        telegram_application = Application.builder().token(settings.telegram_bot_token).build()
+        telegram_application.add_handler(CommandHandler("start", telegram_start_command))
+        telegram_application.add_handler(CommandHandler("status", telegram_status_command))
+        telegram_application.add_handler(CallbackQueryHandler(telegram_callback))
+        telegram_application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, telegram_text_message))
+        await telegram_application.initialize()
+        await telegram_application.start()
+        if telegram_application.updater:
+            await telegram_application.updater.start_polling(drop_pending_updates=True)
+        logger.info("Telegram owner controller started.")
+    except Exception:
+        logger.exception("Telegram controller could not start; the HTTP API will remain available.")
+        try:
+            if telegram_application:
+                if telegram_application.updater and telegram_application.updater.running:
+                    await telegram_application.updater.stop()
+                await telegram_application.stop()
+                await telegram_application.shutdown()
+        except Exception:
+            logger.exception("Telegram controller cleanup failed.")
+        telegram_application = None
 
 async def telegram_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not telegram_is_owner(update):
