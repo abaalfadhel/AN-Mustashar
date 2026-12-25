@@ -1,9 +1,11 @@
-const CACHE_NAME = "an-mustashar-shell-v3";
+const CACHE_NAME = "an-mustashar-dual-device-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icon.svg"
+  "./icon.svg",
+  "./control.html",
+  "./display.html"
 ];
 
 self.addEventListener("install", (event) => {
@@ -27,24 +29,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-
-  // Never intercept API, WebSocket, or third-party CDN requests.
   if (url.origin !== self.location.origin || request.method !== "GET") return;
-
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
-          return response;
-        })
-        .catch(async () => (await caches.match("./index.html")) || Response.error())
+      fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        return response;
+      }).catch(async () => (await caches.match(request)) || (await caches.match("./index.html")) || Response.error())
     );
     return;
   }
-
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request))
-  );
+  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
 });
