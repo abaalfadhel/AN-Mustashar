@@ -20,7 +20,7 @@ sessions: dict[str, dict] = {}
 request_windows: dict[str, deque] = defaultdict(deque)
 pair_codes: dict[str, dict] = {}
 connections: dict[str, set[WebSocket]] = defaultdict(set)
-autopilot_tasks: dict[str, asyncio.Task] = {}
+autopilot_tasks: dict[str, asyncio.Task] = {}\nplayback_events: dict[str, asyncio.Event] = defaultdict(asyncio.Event)
 
 class StartSession(BaseModel):
     topics: list[str] = Field(default_factory=lambda: ["التداول وإدارة المخاطر", "الذهب XAUUSD"])
@@ -53,7 +53,7 @@ async def broadcast(session_id: str, payload: dict):
     for ws in dead:
         connections[session_id].discard(ws)
 
-async def speak_text(session_id: str, text: str, *, mode: str = "reply", context: str = ""):
+async def speak_text(session_id: str, text: str, *, mode: str = "reply", context: str = "", wait_for_playback: bool = False):
     allowed, reason = moderate_input(text)
     if not allowed:
         await broadcast(session_id, {"type": "notice", "message": "تم رفض الطلب وفق سياسة المحتوى."})
@@ -96,7 +96,7 @@ async def lifespan(app: FastAPI):
     sessions.clear()
     request_windows.clear()
     pair_codes.clear()
-    connections.clear()
+    connections.clear()\n    playback_events.clear()
 
 app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=lifespan)
 app.add_middleware(
