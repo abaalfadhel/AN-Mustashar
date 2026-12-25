@@ -320,6 +320,9 @@ if ("serviceWorker" in navigator) {
   <button id="generateSegment" class="appBtn secondary">إنشاء فقرة</button>
  </div>
  <div class="panelRow">
+  <button id="autoBroadcast" class="appBtn">تشغيل الحديث التلقائي</button>
+ </div>
+ <div class="panelRow">
   <button id="speakSegment" class="appBtn secondary">نطق آخر فقرة</button>
   <button id="stopSession" class="appBtn secondary">إيقاف الجلسة</button>
  </div>
@@ -329,7 +332,7 @@ if ("serviceWorker" in navigator) {
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- let installPrompt=null, sessionId=null, lastText="", audioUrl=null;
+ let installPrompt=null, sessionId=null, lastText="", audioUrl=null, autoRun=false;
  const gate=$("appGate"), panel=$("controlPanel"), status=$("liveStatus");
  const api=()=>($("apiBase").value.trim().replace(/\\/$/,""));
  const token=()=>$("ownerToken").value.trim();
@@ -383,9 +386,45 @@ if ("serviceWorker" in navigator) {
    if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("talking");
   }catch(e){sayStatus(e.message);}
  };
+ async function playNextSegment(){
+  if(!autoRun||!sessionId)return;
+  try{
+   const segment=await call("/api/v1/sessions/"+sessionId+"/next",{});
+   lastText=segment.segment||"";
+   if(!lastText)throw new Error("لم يُنتج العقل فقرة");
+   sayStatus("يتحدث عن: "+segment.topic);
+   const res=await fetch(api()+"/api/v1/voice",{method:"POST",headers:headers(),body:JSON.stringify({text:lastText})});
+   if(!res.ok){const d=await res.json().catch(()=>({}));throw new Error(d.detail||"تعذر توليد الصوت");}
+   const blob=await res.blob();
+   if(audioUrl)URL.revokeObjectURL(audioUrl);
+   audioUrl=URL.createObjectURL(blob);
+   const player=$("voiceOutput");
+   player.src=audioUrl;
+   if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("talking");
+   await player.play();
+   await new Promise(resolve=>{player.onended=resolve;player.onerror=resolve;});
+   if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("idle");
+   if(autoRun)playNextSegment();
+  }catch(e){
+   autoRun=false;
+   sayStatus("توقف الحديث التلقائي: "+e.message);
+   if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("idle");
+  }
+ }
+ $("autoBroadcast").onclick=async()=>{
+  try{
+   if(!sessionId){
+    const d=await call("/api/v1/sessions",{topics:["الذهب XAUUSD","التحليل الفني","التحليل الأساسي","إدارة المخاطر","شركات التمويل Prop Firms","علم نفس التداول","مفاهيم الفوركس"],language:"ar"});
+    sessionId=d.session_id;
+   }
+   autoRun=true;
+   sayStatus("بدأ الحديث التلقائي؛ اترك التطبيق مفتوحاً");
+   await playNextSegment();
+  }catch(e){autoRun=false;sayStatus(e.message);}
+ };
  $("stopSession").onclick=async()=>{
   try{
-   $("voiceOutput").pause();$("voiceOutput").currentTime=0;
+   $("voiceOutput").pause();$("voiceOutput").currentTime=0;autoRun=false;
    if(sessionId)await call("/api/v1/sessions/"+sessionId+"/stop",{});
    sessionId=null;sayStatus("تم إيقاف الجلسة والصوت");
    if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("idle");
