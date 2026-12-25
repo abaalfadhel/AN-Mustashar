@@ -105,7 +105,8 @@ async def lifespan(app: FastAPI):
     sessions.clear()
     request_windows.clear()
     pair_codes.clear()
-    connections.clear()\n    playback_events.clear()
+    connections.clear()
+    playback_events.clear()
 
 app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=lifespan)
 app.add_middleware(
