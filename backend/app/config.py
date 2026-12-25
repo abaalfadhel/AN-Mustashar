@@ -17,10 +17,6 @@ class Settings(BaseSettings):
     elevenlabs_voice_id: str = "dtZya8QgrkOnEbmiQOmI"
     elevenlabs_model_id: str = "eleven_multilingual_v2"
 
-    telegram_bot_token: str = ""
-    telegram_owner_id: int = 0
-    public_api_base_url: str = ""
-    public_display_url: str = "https://abaalfadhel.github.io/AN-Mustashar/display.html"
 
     max_input_chars: int = 2500
     max_output_tokens: int = 450
