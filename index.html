@@ -334,7 +334,7 @@ if ("serviceWorker" in navigator) {
  const $=id=>document.getElementById(id);
  let installPrompt=null, sessionId=null, lastText="", audioUrl=null, autoRun=false;
  const gate=$("appGate"), panel=$("controlPanel"), status=$("liveStatus");
- const api=()=>($("apiBase").value.trim().replace(/\\/$/,""));
+ const api=()=>($("apiBase").value.trim().replace(/\/+$/,""));
  const token=()=>$("ownerToken").value.trim();
  const headers=()=>({"Content-Type":"application/json","Authorization":"Bearer "+token()});
  const sayStatus=t=>status.textContent="الحالة: "+t;
