@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 telegram_application: Application | None = None
 telegram_session_id: str | None = None
 display_connections: set[str] = set()
+display_websockets: dict[str, set[WebSocket]] = defaultdict(set)
 
 from fastapi import FastAPI, HTTPException, Response, Header, Request, Depends, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -419,6 +420,7 @@ async def voice(payload: SpeechRequest):
 @app.websocket("/ws/sessions/{session_id}")
 async def session_socket(websocket: WebSocket, session_id: str):
     await websocket.accept()
+    role = None
     try:
         auth = await asyncio.wait_for(websocket.receive_json(), timeout=10)
         role = auth.get("role")
@@ -443,6 +445,7 @@ async def session_socket(websocket: WebSocket, session_id: str):
         connections[session_id].add(websocket)
         if role == "display":
             display_connections.add(session_id)
+            display_websockets[session_id].add(websocket)
         await websocket.send_json({"type": "connected", "role": role, "session_id": session_id})
         await broadcast(session_id, {"type": "peer", "role": role, "status": "connected"})
         while True:
@@ -491,5 +494,7 @@ async def session_socket(websocket: WebSocket, session_id: str):
         pass
     finally:
         connections[session_id].discard(websocket)
-        if role == "display" and not any(getattr(ws, 'client_state', None) and ws in connections.get(session_id, set()) for ws in connections.get(session_id, set())):
-            display_connections.discard(session_id)
+        if role == "display":
+            display_websockets[session_id].discard(websocket)
+            if not display_websockets[session_id]:
+                display_connections.discard(session_id)
