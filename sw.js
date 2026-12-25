@@ -1,9 +1,9 @@
-const CACHE_NAME = "an-mustashar-shell-v3";
+const CACHE_NAME = "an-mustashar-dual-device-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icon.svg"
+  "./icon.svg",\n  "./control.html",\n  "./display.html"
 ];
 
 self.addEventListener("install", (event) => {
