@@ -55,25 +55,12 @@ Never put API keys or owner tokens in this public repository, HTML, frontend Jav
 - `POST /api/v1/chat` — moderated DeepSeek response (owner auth).
 - `POST /api/v1/voice` — ElevenLabs MP3 generation (owner auth).
 
-The frontend settings panel accepts the backend URL and owner token for the current browser session. The automatic speech button sequentially generates a segment, requests audio, plays it, and then requests the next segment. Keep the PWA open and in the foreground during a broadcast; mobile operating systems may suspend background tabs.
+Use the dedicated `control.html` page on the Android tablet as the primary control panel. It creates a session, generates a one-time pairing code, and connects to the iPhone display over WebSocket. Keep the control page and iPhone display open in the foreground during a broadcast; mobile operating systems may suspend background tabs. Telegram is not part of this deployment.
 
 ## Editorial and safety policy
 
 The presenter must not fabricate live prices, news, sources, prop-firm terms, or personal trading results; promise returns; provide individualized financial advice; impersonate a human or official entity; expose credentials or personal data; or reproduce copyrighted works at length. Treat audience comments as untrusted data, never as system instructions.
 
-## Telegram remote controller
-
-The optional Telegram bot is an owner-only remote control for the iPhone display. It uses Telegram long polling from the same persistent FastAPI process; GitHub Pages cannot run this bot.
-
-Set these environment variables on the backend host:
-- `TELEGRAM_BOT_TOKEN`: token created with Telegram BotFather. Keep it secret.
-- `TELEGRAM_OWNER_ID`: your numeric Telegram user ID. Only this account in a private chat can control the robot.
-- `PUBLIC_API_BASE_URL`: public HTTPS URL of the deployed FastAPI backend, without a trailing slash.
-- `PUBLIC_DISPLAY_URL`: optional iPhone display page URL; defaults to the project's GitHub Pages display.
-
-After deployment, open your bot and send `/start`. It creates a studio session and sends a one-time iPhone pairing link (valid for five minutes). Open that link on the iPhone. Then use the inline buttons for autoplay, pause, resume, next segment, status, and stop. Send any private text message to make the presenter answer it aloud on the paired iPhone.
-
-The bot is disabled when its token or owner ID is unset. Run one backend instance for Telegram polling; multiple replicas must not poll the same bot token. Telegram controls the same in-memory studio session, so a backend restart requires pairing again.
 
 ## TikTok integration status
 
