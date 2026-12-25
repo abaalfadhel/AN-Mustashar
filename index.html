@@ -1,5 +1,13 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14100d">
+<meta name="description" content="AN-Mustashar — AI live presenter studio">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="المستشار">
 <title>المستشار مباشر</title>
 <style>
 body{margin:0;background:#000;color:#e8eef8;font:15px system-ui,sans-serif;display:grid;justify-content:center}
@@ -257,5 +265,14 @@ for(const [a,label] of [["idle","انتظار"],["talking","كلام"],["typing"
  const b=document.createElement("button");b.textContent=label;
  b.onclick=()=>{clearInterval(talk);avatar.setAnim(a);avatar.setMouth(0);if(a==="talking")talk=setInterval(()=>avatar.setMouth(Math.random()),120)};
  document.getElementById("nav").append(b);
+}
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((error) => {
+      console.error("AN-Mustashar service worker registration failed:", error);
+    });
+  });
 }
 </script></body></html>
