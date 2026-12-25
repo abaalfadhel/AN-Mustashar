@@ -275,4 +275,121 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+</script><style>
+#appGate{position:fixed;inset:0;z-index:50;background:linear-gradient(145deg,#0d1718,#17110d 65%,#30200e);display:grid;place-items:center;padding:22px}
+#appGate[hidden],#controlPanel[hidden]{display:none}
+.gateCard{width:min(100%,430px);border:1px solid #80632d;border-radius:22px;background:#111b1deF;padding:22px;box-shadow:0 20px 80px #0009;text-align:center}
+.gateCard h1{color:#f2d18a;margin:8px 0}.gateCard p{color:#c4cbd0;line-height:1.7}
+.appBtn{width:100%;padding:13px;margin-top:10px;border-radius:12px;background:#a77b2c;color:#fff;font-weight:700}
+.appBtn.secondary{background:#243438;border:1px solid #52666a}
+#controlPanel{position:fixed;z-index:40;inset:auto 10px 10px 10px;max-width:560px;margin:auto;background:#111b1df2;border:1px solid #80632d;border-radius:18px;padding:14px;color:#fff;backdrop-filter:blur(12px);max-height:72dvh;overflow:auto}
+#controlPanel h2{font-size:18px;margin:0 0 10px;color:#f2d18a}
+#controlPanel input,#controlPanel textarea{box-sizing:border-box;width:100%;margin:5px 0 9px;padding:10px;border-radius:9px;border:1px solid #536165;background:#091113;color:#fff;font:inherit;direction:ltr}
+#controlPanel textarea{direction:rtl;min-height:65px}
+.panelRow{display:flex;gap:7px;flex-wrap:wrap}.panelRow button{flex:1;min-width:110px}
+#liveStatus{font-size:12px;color:#b9d3c6;margin:8px 0}
+#installHelp{font-size:12px;color:#d7c69e}
+#openControls{position:fixed;z-index:30;bottom:12px;right:12px;border-radius:50%;width:48px;height:48px;font-size:20px}
+</style>
+<section id="appGate">
+ <div class="gateCard">
+  <div style="font-size:54px">🤖</div>
+  <h1>AN-Mustashar</h1>
+  <p>المستشار الذكي للبث المباشر والتثقيف في الأسواق وإدارة المخاطر.</p>
+  <button class="appBtn" id="installApp">تنزيل التطبيق</button>
+  <p id="installHelp">على iPhone وiPad: افتح قائمة المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية».</p>
+  <button class="appBtn secondary" id="enterStudio">الدخول إلى الاستوديو</button>
+ </div>
+</section>
+<button id="openControls" aria-label="لوحة التحكم">⚙</button>
+<section id="controlPanel" hidden>
+ <h2>لوحة تحكم المستشار</h2>
+ <label>عنوان Backend API</label>
+ <input id="apiBase" placeholder="https://your-backend.example.com" autocomplete="url">
+ <label>رمز دخول المالك</label>
+ <input id="ownerToken" type="password" placeholder="Owner access token" autocomplete="current-password">
+ <div class="panelRow">
+  <button id="saveConfig" class="appBtn secondary">حفظ الإعدادات</button>
+  <button id="checkApi" class="appBtn secondary">فحص الاتصال</button>
+ </div>
+ <div id="liveStatus">الحالة: غير متصل بالخادم</div>
+ <label>موضوع الفقرة</label>
+ <textarea id="topicInput">قدّم فقرة تعليمية عن الذهب XAUUSD وإدارة المخاطر، مع توضيح الفرق بين التحليل والضمان.</textarea>
+ <div class="panelRow">
+  <button id="startSession" class="appBtn">بدء جلسة المستشار</button>
+  <button id="generateSegment" class="appBtn secondary">إنشاء فقرة</button>
+ </div>
+ <div class="panelRow">
+  <button id="speakSegment" class="appBtn secondary">نطق آخر فقرة</button>
+  <button id="stopSession" class="appBtn secondary">إيقاف الجلسة</button>
+ </div>
+ <audio id="voiceOutput" controls style="width:100%;margin-top:8px"></audio>
+ <p style="font-size:11px;color:#b7c0c3">المفاتيح السرية لمزودي الذكاء والصوت لا توضع هنا؛ هذه اللوحة تحفظ فقط عنوان الخادم ورمز دخول المالك في جلسة المتصفح.</p>
+</section>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ let installPrompt=null, sessionId=null, lastText="", audioUrl=null;
+ const gate=$("appGate"), panel=$("controlPanel"), status=$("liveStatus");
+ const api=()=>($("apiBase").value.trim().replace(/\\/$/,""));
+ const token=()=>$("ownerToken").value.trim();
+ const headers=()=>({"Content-Type":"application/json","Authorization":"Bearer "+token()});
+ const sayStatus=t=>status.textContent="الحالة: "+t;
+ $("apiBase").value=sessionStorage.getItem("an_api_base")||"";
+ $("ownerToken").value=sessionStorage.getItem("an_owner_token")||"";
+ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("installApp").textContent="تثبيت AN-Mustashar";});
+ $("installApp").onclick=async()=>{
+   if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;return;}
+   $("installHelp").textContent=/iphone|ipad|ipod/i.test(navigator.userAgent)
+    ?"على iPhone وiPad: افتح Share في Safari ثم Add to Home Screen ثم Open as Web App."
+    :"إذا لم يظهر خيار التثبيت، افتح قائمة المتصفح واختر Install app أو Add to Home screen.";
+ };
+ $("enterStudio").onclick=()=>gate.hidden=true;
+ $("openControls").onclick=()=>panel.hidden=!panel.hidden;
+ $("saveConfig").onclick=()=>{
+   sessionStorage.setItem("an_api_base",api());
+   sessionStorage.setItem("an_owner_token",token());
+   sayStatus("تم حفظ إعدادات هذه الجلسة محلياً");
+ };
+ async function call(path,body){
+   if(!api())throw new Error("أدخل عنوان Backend API أولاً");
+   const res=await fetch(api()+path,{method:"POST",headers:headers(),body:JSON.stringify(body)});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok)throw new Error(data.detail||"HTTP "+res.status);
+   return data;
+ }
+ $("checkApi").onclick=async()=>{
+   try{
+    const res=await fetch(api()+"/health");const data=await res.json();
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    sayStatus("الخادم متصل | المصادقة "+(data.auth_configured?"مهيأة":"غير مهيأة")+" | DeepSeek "+(data.providers_configured?.deepseek?"جاهز":"مفتاح غير مضبوط")+" | ElevenLabs "+(data.providers_configured?.elevenlabs?"جاهز":"مفتاح غير مضبوط"));
+   }catch(e){sayStatus(e.message);}
+ };
+ $("startSession").onclick=async()=>{
+  try{const d=await call("/api/v1/sessions",{topics:["الذهب XAUUSD","التحليل الفني","إدارة المخاطر","شركات التمويل"],language:"ar"});sessionId=d.session_id;sayStatus("جلسة المستشار بدأت");}
+  catch(e){sayStatus(e.message);}
+ };
+ $("generateSegment").onclick=async()=>{
+  try{const d=await call("/api/v1/chat",{session_id:sessionId,message:$("topicInput").value,mode:"segment"});lastText=d.reply||"";sayStatus(d.status==="ok"?"تم إنشاء الفقرة":"تم رفض الطلب");}
+  catch(e){sayStatus(e.message);}
+ };
+ $("speakSegment").onclick=async()=>{
+  try{
+   if(!lastText)throw new Error("أنشئ فقرة أولاً");
+   const res=await fetch(api()+"/api/v1/voice",{method:"POST",headers:headers(),body:JSON.stringify({text:lastText})});
+   if(!res.ok){const d=await res.json().catch(()=>({}));throw new Error(d.detail||"تعذر توليد الصوت");}
+   const blob=await res.blob();if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);
+   $("voiceOutput").src=audioUrl;await $("voiceOutput").play();sayStatus("الصوت يعمل");
+   if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("talking");
+  }catch(e){sayStatus(e.message);}
+ };
+ $("stopSession").onclick=async()=>{
+  try{
+   $("voiceOutput").pause();$("voiceOutput").currentTime=0;
+   if(sessionId)await call("/api/v1/sessions/"+sessionId+"/stop",{});
+   sessionId=null;sayStatus("تم إيقاف الجلسة والصوت");
+   if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("idle");
+  }catch(e){sayStatus(e.message);}
+ };
+})();
 </script></body></html>
