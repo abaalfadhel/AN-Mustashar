@@ -1,6 +1,10 @@
 from contextlib import asynccontextmanager
+from collections import defaultdict, deque
+from hmac import compare_digest
+from time import monotonic
 from uuid import uuid4
-from fastapi import FastAPI, HTTPException, Response
+
+from fastapi import FastAPI, HTTPException, Response, Header, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -10,6 +14,7 @@ from .voice import synthesize, VoiceError
 from .policies import moderate_input
 
 sessions: dict[str, dict] = {}
+request_windows: dict[str, deque] = defaultdict(deque)
 
 class StartSession(BaseModel):
     topics: list[str] = Field(default_factory=lambda: ["التداول وإدارة المخاطر", "الذهب XAUUSD"])
@@ -24,12 +29,21 @@ class ChatRequest(BaseModel):
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
+def require_owner(authorization: str | None = Header(default=None)):
+    configured = settings.owner_access_token
+    if not configured:
+        raise HTTPException(status_code=503, detail="Owner access token is not configured")
+    supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+    if not supplied or not compare_digest(supplied, configured):
+        raise HTTPException(status_code=401, detail="Owner authentication required")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
     sessions.clear()
+    request_windows.clear()
 
-app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -38,18 +52,33 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
+@app.middleware("http")
+async def basic_rate_limit(request: Request, call_next):
+    if request.url.path == "/health":
+        return await call_next(request)
+    key = request.client.host if request.client else "unknown"
+    now = monotonic()
+    window = request_windows[key]
+    while window and now - window[0] > 60:
+        window.popleft()
+    if len(window) >= settings.rate_limit_per_minute:
+        return Response(content='{"detail":"Rate limit exceeded"}', status_code=429, media_type="application/json")
+    window.append(now)
+    return await call_next(request)
+
 @app.get("/health")
 async def health():
     return {
         "status": "ok",
         "service": "AN-Mustashar API",
+        "auth_configured": bool(settings.owner_access_token),
         "providers_configured": {
             "deepseek": bool(settings.deepseek_api_key),
             "elevenlabs": bool(settings.elevenlabs_api_key),
         }
     }
 
-@app.post(settings.api_prefix + "/sessions")
+@app.post(settings.api_prefix + "/sessions", dependencies=[Depends(require_owner)])
 async def start_session(payload: StartSession):
     session_id = str(uuid4())
     sessions[session_id] = {
@@ -60,7 +89,7 @@ async def start_session(payload: StartSession):
     }
     return {"session_id": session_id, "status": "active"}
 
-@app.post(settings.api_prefix + "/sessions/{session_id}/stop")
+@app.post(settings.api_prefix + "/sessions/{session_id}/stop", dependencies=[Depends(require_owner)])
 async def stop_session(session_id: str):
     session = sessions.get(session_id)
     if not session:
@@ -68,7 +97,7 @@ async def stop_session(session_id: str):
     session["status"] = "stopped"
     return {"session_id": session_id, "status": "stopped"}
 
-@app.post(settings.api_prefix + "/chat")
+@app.post(settings.api_prefix + "/chat", dependencies=[Depends(require_owner)])
 async def chat(payload: ChatRequest):
     allowed, reason = moderate_input(payload.message)
     if not allowed:
@@ -79,7 +108,7 @@ async def chat(payload: ChatRequest):
     except BrainError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
-@app.post(settings.api_prefix + "/voice")
+@app.post(settings.api_prefix + "/voice", dependencies=[Depends(require_owner)])
 async def voice(payload: SpeechRequest):
     try:
         audio = await synthesize(payload.text)
