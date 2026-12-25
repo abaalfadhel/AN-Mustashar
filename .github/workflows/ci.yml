@@ -1,7 +1,7 @@
 name: AN-Mustashar CI
 on:
   push:
-    branches: ["main", "feature/dual-device-studio"]
+    branches: ["main", "feature/dual-device-studio", "feature/telegram-controller"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
