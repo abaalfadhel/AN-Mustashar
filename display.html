@@ -466,7 +466,7 @@ body{display:grid!important;place-items:center!important}
     const bytes=Uint8Array.from(atob(d.audio_base64),c=>c.charCodeAt(0));
     audio=new Audio(URL.createObjectURL(new Blob([bytes],{type:d.audio_mime||"audio/mpeg"})));
     audio.onplay=()=>{status.textContent="AN-MUSTASHAR • SPEAKING";pose("talking");clearInterval(mouthTimer);mouthTimer=setInterval(()=>avatar&&avatar.setMouth(Math.random()),110)};
-    audio.onended=()=>{status.textContent="AN-MUSTASHAR • READY";pose("idle");clearInterval(mouthTimer);avatar&&avatar.setMouth(0)};
+    audio.onended=()=>{status.textContent="AN-MUSTASHAR • READY";pose("idle");clearInterval(mouthTimer);avatar&&avatar.setMouth(0);if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({event:"playback_ended"}))};
     try{await audio.play()}catch{status.textContent="TAP SCREEN TO ENABLE AUDIO"}
    }
    if(d.type==="state"){status.textContent="AN-MUSTASHAR • "+String(d.state).toUpperCase();if(d.state==="thinking")pose("thinking")}
