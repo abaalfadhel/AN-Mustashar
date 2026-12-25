@@ -16,9 +16,10 @@ logger = logging.getLogger(__name__)
 telegram_application: Application | None = None
 telegram_session_id: str | None = None
 display_connections: set[str] = set()
-display_websockets: dict[str, set[WebSocket]] = defaultdict(set)
 
 from fastapi import FastAPI, HTTPException, Response, Header, Request, Depends, WebSocket, WebSocketDisconnect
+
+display_websockets: dict[str, set[WebSocket]] = defaultdict(set)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
