@@ -85,7 +85,8 @@ async def autopilot_loop(session_id: str):
         try:
             await broadcast(session_id, {"type": "state", "state": "thinking", "topic": topic})
             await speak_text(session_id, topic, mode="segment",
-                             context="اكتب فقرة بث عربية مفيدة ومترابطة مدتها نحو دقيقة. لا تخترع أسعاراً أو أخباراً مباشرة.")
+                             context="اكتب فقرة بث عربية مفيدة ومترابطة مدتها نحو دقيقة. لا تخترع أسعاراً أو أخباراً مباشرة.",
+                             wait_for_playback=True)
             await broadcast(session_id, {"type": "state", "state": "speaking", "topic": topic})
         except asyncio.CancelledError:
             raise
@@ -224,7 +225,9 @@ async def session_socket(websocket: WebSocket, session_id: str):
         await broadcast(session_id, {"type": "peer", "role": role, "status": "connected"})
         while True:
             data = await websocket.receive_json()
-            if role != "controller":
+            if role == "display":
+                if data.get("event") == "playback_ended":
+                    playback_events[session_id].set()
                 continue
             command = data.get("command")
             if command == "say":
