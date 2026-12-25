@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     allowed_origins: str = "https://abaalfadhel.github.io"
 
+    owner_access_token: str = ""
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
     max_input_chars: int = 2500
     max_output_tokens: int = 450
     request_timeout_seconds: float = 35.0
+    rate_limit_per_minute: int = 45
 
     @property
     def cors_origins(self) -> list[str]:
