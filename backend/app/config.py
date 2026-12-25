@@ -1,0 +1,27 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "AN-Mustashar API"
+    environment: str = "development"
+    api_prefix: str = "/api/v1"
+    allowed_origins: str = "https://abaalfadhel.github.io"
+
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
+
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = "dtZya8QgrkOnEbmiQOmI"
+    elevenlabs_model_id: str = "eleven_multilingual_v2"
+
+    max_input_chars: int = 2500
+    max_output_tokens: int = 450
+    request_timeout_seconds: float = 35.0
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+settings = Settings()
