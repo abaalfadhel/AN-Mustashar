@@ -51,6 +51,7 @@ Never put API keys or owner tokens in this public repository, HTML, frontend Jav
 - `POST /api/v1/sessions` — create an in-memory session (owner auth).
 - `POST /api/v1/sessions/{id}/stop` — stop a session (owner auth).
 - `POST /api/v1/sessions/{id}/next` — generate the next topic-rotated broadcast segment (owner auth).
+- `POST /api/v1/sessions/{id}/next` — generate the next topic-rotated broadcast segment (owner auth).
 - `POST /api/v1/chat` — moderated DeepSeek response (owner auth).
 - `POST /api/v1/voice` — ElevenLabs MP3 generation (owner auth).
 
