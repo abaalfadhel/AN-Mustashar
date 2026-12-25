@@ -60,11 +60,18 @@ async def speak_text(session_id: str, text: str, *, mode: str = "reply", context
         return
     reply = await generate_reply(text, context=context, mode=mode)
     audio = await synthesize(reply)
+    if wait_for_playback:
+        playback_events[session_id].clear()
     await broadcast(session_id, {
         "type": "speech", "text": reply, "audio_mime": "audio/mpeg",
         "audio_base64": base64.b64encode(audio).decode("ascii"),
         "created_at": int(time.time())
     })
+    if wait_for_playback:
+        try:
+            await asyncio.wait_for(playback_events[session_id].wait(), timeout=150)
+        except asyncio.TimeoutError:
+            await broadcast(session_id, {"type": "notice", "message": "انتهت مهلة انتظار تشغيل الصوت على شاشة العرض."})
 
 async def autopilot_loop(session_id: str):
     session = sessions.get(session_id)
