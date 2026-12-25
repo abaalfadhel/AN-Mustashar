@@ -20,7 +20,8 @@ sessions: dict[str, dict] = {}
 request_windows: dict[str, deque] = defaultdict(deque)
 pair_codes: dict[str, dict] = {}
 connections: dict[str, set[WebSocket]] = defaultdict(set)
-autopilot_tasks: dict[str, asyncio.Task] = {}\nplayback_events: dict[str, asyncio.Event] = defaultdict(asyncio.Event)
+autopilot_tasks: dict[str, asyncio.Task] = {}
+playback_events: dict[str, asyncio.Event] = defaultdict(asyncio.Event)
 
 class StartSession(BaseModel):
     topics: list[str] = Field(default_factory=lambda: ["التداول وإدارة المخاطر", "الذهب XAUUSD"])
