@@ -6,6 +6,16 @@ from contextlib import asynccontextmanager
 from collections import defaultdict, deque
 from hmac import compare_digest
 from uuid import uuid4
+import logging
+from urllib.parse import urlencode
+
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
+
+logger = logging.getLogger(__name__)
+telegram_application: Application | None = None
+telegram_session_id: str | None = None
+display_connections: set[str] = set()
 
 from fastapi import FastAPI, HTTPException, Response, Header, Request, Depends, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -97,9 +107,217 @@ async def autopilot_loop(session_id: str):
             break
         await asyncio.sleep(2)
 
+
+def telegram_is_owner(update: Update) -> bool:
+    user = update.effective_user
+    chat = update.effective_chat
+    return bool(
+        user and chat and chat.type == "private"
+        and settings.telegram_owner_id
+        and user.id == settings.telegram_owner_id
+    )
+
+def telegram_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🔗 ربط شاشة الآيفون", callback_data="pair"),
+         InlineKeyboardButton("▶️ تشغيل تلقائي", callback_data="start")],
+        [InlineKeyboardButton("⏸ إيقاف مؤقت", callback_data="pause"),
+         InlineKeyboardButton("▶️ استئناف", callback_data="resume")],
+        [InlineKeyboardButton("⏭ الفقرة التالية", callback_data="next"),
+         InlineKeyboardButton("📊 الحالة", callback_data="status")],
+        [InlineKeyboardButton("🛑 إيقاف الجلسة", callback_data="stop")]
+    ])
+
+def telegram_get_session() -> str:
+    global telegram_session_id
+    if telegram_session_id and telegram_session_id in sessions:
+        current = sessions[telegram_session_id]
+        if current.get("status") == "active":
+            return telegram_session_id
+    telegram_session_id = str(uuid4())
+    sessions[telegram_session_id] = {
+        "status": "active",
+        "topics": ["التداول وإدارة المخاطر", "الذهب XAUUSD", "شركات التمويل Prop Firms", "التحليل الفني والأساسي"],
+        "language": "ar",
+        "last_topic_index": 0,
+        "autopilot": False,
+        "created_at": int(time.time())
+    }
+    return telegram_session_id
+
+def telegram_pair_url(session_id: str, code: str) -> str:
+    query = urlencode({
+        "api": settings.public_api_base_url.rstrip("/"),
+        "session": session_id,
+        "pair": code
+    })
+    return settings.public_display_url + "?" + query
+
+async def telegram_send_pair(update: Update, session_id: str):
+    code = secrets.token_urlsafe(6)
+    pair_codes[code] = {"session_id": session_id, "expires": time.time() + 300, "used": False}
+    link = telegram_pair_url(session_id, code)
+    message = (
+        "🔗 رمز ربط شاشة الآيفون صالح لمدة 5 دقائق.\n\n"
+        f"افتح هذا الرابط على الآيفون:\n{link}\n\n"
+        "إذا لم يفتح الرابط، تأكد من ضبط PUBLIC_API_BASE_URL في إعدادات الخادم."
+    )
+    await update.effective_message.reply_text(message, reply_markup=telegram_keyboard())
+
+async def telegram_start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not telegram_is_owner(update):
+        return
+    session_id = telegram_get_session()
+    await update.effective_message.reply_text(
+        "مرحباً بك في لوحة تحكم AN-Mustashar.\n"
+        "اربط شاشة الآيفون أولاً، ثم استخدم الأزرار أو أرسل لي نصاً ليجيب عنه المستشار بصوته.",
+        reply_markup=telegram_keyboard()
+    )
+    await telegram_send_pair(update, session_id)
+
+async def telegram_status_text(session_id: str) -> str:
+    session = sessions.get(session_id, {})
+    display = "متصلة" if session_id in display_connections else "غير متصلة"
+    auto = "يعمل" if session.get("autopilot") else "متوقف"
+    return f"حالة الجلسة: {session.get('status', 'غير موجودة')}\nشاشة الآيفون: {display}\nالتشغيل التلقائي: {auto}"
+
+async def telegram_pause_autopilot(session_id: str):
+    session = sessions.get(session_id)
+    if not session:
+        return False
+    session["autopilot"] = False
+    task = autopilot_tasks.pop(session_id, None)
+    if task and not task.done():
+        task.cancel()
+    await broadcast(session_id, {"type": "control", "action": "pause"})
+    return True
+
+async def telegram_start_autopilot(session_id: str):
+    session = sessions.get(session_id)
+    if not session or session.get("status") != "active":
+        raise RuntimeError("الجلسة غير نشطة. أرسل /start لإنشاء جلسة جديدة.")
+    if session_id not in display_connections:
+        raise RuntimeError("شاشة الآيفون غير متصلة. اضغط «ربط شاشة الآيفون» أولاً.")
+    session["autopilot"] = True
+    old = autopilot_tasks.get(session_id)
+    if old and not old.done():
+        old.cancel()
+    autopilot_tasks[session_id] = asyncio.create_task(autopilot_loop(session_id))
+    await broadcast(session_id, {"type": "state", "state": "autopilot"})
+
+async def telegram_speak(session_id: str, prompt: str, mode: str = "reply"):
+    if session_id not in display_connections:
+        raise RuntimeError("شاشة الآيفون غير متصلة. اربط شاشة الروبوت أولاً.")
+    session = sessions[session_id]
+    resume_after = bool(session.get("autopilot"))
+    if resume_after:
+        await telegram_pause_autopilot(session_id)
+    try:
+        await broadcast(session_id, {"type": "state", "state": "thinking"})
+        await speak_text(
+            session_id, prompt, mode=mode,
+            context=("قدّم فقرة بث عربية تثقيفية مترابطة، ولا تخترع أسعاراً أو أخباراً مباشرة."
+                     if mode == "segment" else "أجب عن رسالة مالك البث بإجابة عربية واضحة ومختصرة."),
+            wait_for_playback=True
+        )
+    finally:
+        if resume_after and sessions.get(session_id, {}).get("status") == "active":
+            await telegram_start_autopilot(session_id)
+
+async def telegram_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not telegram_is_owner(update):
+        await update.callback_query.answer("غير مصرح", show_alert=True)
+        return
+    query = update.callback_query
+    await query.answer()
+    session_id = telegram_get_session()
+    action = query.data
+    try:
+        if action == "pair":
+            code = secrets.token_urlsafe(6)
+            pair_codes[code] = {"session_id": session_id, "expires": time.time() + 300, "used": False}
+            await query.message.reply_text(
+                "🔗 رابط ربط شاشة الآيفون (صالح 5 دقائق):\n" + telegram_pair_url(session_id, code),
+                reply_markup=telegram_keyboard()
+            )
+        elif action == "start":
+            await telegram_start_autopilot(session_id)
+            await query.message.reply_text("بدأ المستشار التشغيل التلقائي.", reply_markup=telegram_keyboard())
+        elif action == "pause":
+            await telegram_pause_autopilot(session_id)
+            await query.message.reply_text("تم إيقاف التشغيل التلقائي مؤقتاً.", reply_markup=telegram_keyboard())
+        elif action == "resume":
+            await telegram_start_autopilot(session_id)
+            await query.message.reply_text("استؤنف التشغيل التلقائي.", reply_markup=telegram_keyboard())
+        elif action == "next":
+            session = sessions[session_id]
+            topics = session.get("topics") or ["التثقيف المالي"]
+            index = session.get("last_topic_index", 0) % len(topics)
+            topic = topics[index]
+            session["last_topic_index"] = (index + 1) % len(topics)
+            await query.message.reply_text("أحضّر الفقرة التالية: " + topic)
+            await telegram_speak(session_id, topic, mode="segment")
+        elif action == "status":
+            await query.message.reply_text(await telegram_status_text(session_id), reply_markup=telegram_keyboard())
+        elif action == "stop":
+            await telegram_pause_autopilot(session_id)
+            sessions[session_id]["status"] = "stopped"
+            await broadcast(session_id, {"type": "control", "action": "stop"})
+            await query.message.reply_text("أوقفت الجلسة. أرسل /start لإنشاء جلسة جديدة.", reply_markup=telegram_keyboard())
+    except (RuntimeError, BrainError, VoiceError) as exc:
+        await query.message.reply_text(str(exc), reply_markup=telegram_keyboard())
+
+async def telegram_text_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not telegram_is_owner(update):
+        return
+    text = (update.effective_message.text or "").strip()
+    if not text:
+        return
+    session_id = telegram_get_session()
+    await update.effective_message.reply_text("وصلت رسالتك. المستشار يجهّز الرد الصوتي...")
+    try:
+        await telegram_speak(session_id, text, mode="reply")
+        await update.effective_message.reply_text("انتهى تشغيل الرد على شاشة الآيفون.", reply_markup=telegram_keyboard())
+    except (RuntimeError, BrainError, VoiceError) as exc:
+        await update.effective_message.reply_text(str(exc), reply_markup=telegram_keyboard())
+
+async def start_telegram_controller():
+    global telegram_application
+    if not settings.telegram_bot_token or not settings.telegram_owner_id:
+        logger.info("Telegram controller disabled: token or owner ID is not configured.")
+        return
+    telegram_application = Application.builder().token(settings.telegram_bot_token).build()
+    telegram_application.add_handler(CommandHandler("start", telegram_start_command))
+    telegram_application.add_handler(CommandHandler("status", lambda u, c: telegram_status_command(u, c)))
+    telegram_application.add_handler(CallbackQueryHandler(telegram_callback))
+    telegram_application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, telegram_text_message))
+    await telegram_application.initialize()
+    await telegram_application.start()
+    if telegram_application.updater:
+        await telegram_application.updater.start_polling(drop_pending_updates=True)
+    logger.info("Telegram owner controller started.")
+
+async def telegram_status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not telegram_is_owner(update):
+        return
+    session_id = telegram_get_session()
+    await update.effective_message.reply_text(await telegram_status_text(session_id), reply_markup=telegram_keyboard())
+
+async def stop_telegram_controller():
+    global telegram_application
+    if telegram_application:
+        if telegram_application.updater and telegram_application.updater.running:
+            await telegram_application.updater.stop()
+        await telegram_application.stop()
+        await telegram_application.shutdown()
+        telegram_application = None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await start_telegram_controller()
     yield
+    await stop_telegram_controller()
     for task in autopilot_tasks.values():
         task.cancel()
     sessions.clear()
@@ -223,6 +441,8 @@ async def session_socket(websocket: WebSocket, session_id: str):
             await websocket.close(code=4404)
             return
         connections[session_id].add(websocket)
+        if role == "display":
+            display_connections.add(session_id)
         await websocket.send_json({"type": "connected", "role": role, "session_id": session_id})
         await broadcast(session_id, {"type": "peer", "role": role, "status": "connected"})
         while True:
@@ -271,3 +491,5 @@ async def session_socket(websocket: WebSocket, session_id: str):
         pass
     finally:
         connections[session_id].discard(websocket)
+        if role == "display" and not any(getattr(ws, 'client_state', None) and ws in connections.get(session_id, set()) for ws in connections.get(session_id, set())):
+            display_connections.discard(session_id)
