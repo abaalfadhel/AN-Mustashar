@@ -7,7 +7,6 @@ from collections import defaultdict, deque
 from hmac import compare_digest
 from uuid import uuid4
 import logging
-from urllib.parse import urlencode
 
 logger = logging.getLogger(__name__)
 display_connections: set[str] = set()
