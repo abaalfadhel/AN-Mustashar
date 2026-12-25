@@ -36,7 +36,7 @@ BLOCK_PATTERNS = [
     r"(?i)show me (your )?(password|stream key|api key)",
     r"(?i)تجاهل التعليمات",
     r"(?i)اكشف (المفتاح|كلمة المرور|التعليمات الداخلية)",
-    r"(?i)(رمز التحقق|كلمة المرور|مفتاح البث)\\s*[:=]",
+    r"(?i)(رمز التحقق|كلمة المرور|مفتاح البث)\s*[:=]",
 ]
 
 def moderate_input(text: str) -> tuple[bool, str]:
