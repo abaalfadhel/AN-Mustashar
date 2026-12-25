@@ -402,7 +402,7 @@ if ("serviceWorker" in navigator) {
    player.src=audioUrl;
    if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("talking");
    await player.play();
-   await new Promise(resolve=>{player.onended=resolve;player.onerror=resolve;});
+   await new Promise(resolve=>{player.onended=resolve;player.onerror=resolve;player.onpause=resolve;});
    if(window.anMustasharAvatar?.setAnim)window.anMustasharAvatar.setAnim("idle");
    if(autoRun)playNextSegment();
   }catch(e){
