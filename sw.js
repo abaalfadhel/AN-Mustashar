@@ -1,4 +1,4 @@
-const CACHE_NAME = "an-mustashar-shell-v2";
+const CACHE_NAME = "an-mustashar-shell-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
