@@ -97,6 +97,28 @@ async def stop_session(session_id: str):
     session["status"] = "stopped"
     return {"session_id": session_id, "status": "stopped"}
 
+
+@app.post(settings.api_prefix + "/sessions/{session_id}/next", dependencies=[Depends(require_owner)])
+async def next_segment(session_id: str):
+    session = sessions.get(session_id)
+    if not session or session.get("status") != "active":
+        raise HTTPException(status_code=404, detail="Active session not found")
+
+    topics = session.get("topics") or ["التداول وإدارة المخاطر"]
+    index = session.get("last_topic_index", 0) % len(topics)
+    topic = topics[index]
+    session["last_topic_index"] = (index + 1) % len(topics)
+
+    try:
+        segment = await generate_reply(
+            topic,
+            context="قدّم فقرة بث عربية مترابطة، تعليمية، سهلة النطق، ولا تخترع بيانات سوق مباشرة.",
+            mode="segment",
+        )
+        return {"status": "ok", "topic": topic, "segment": segment}
+    except BrainError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
 @app.post(settings.api_prefix + "/chat", dependencies=[Depends(require_owner)])
 async def chat(payload: ChatRequest):
     allowed, reason = moderate_input(payload.message)
