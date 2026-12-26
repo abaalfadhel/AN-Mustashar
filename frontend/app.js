@@ -1,133 +1,101 @@
-const root = document.getElementById('root');
-
+const root = document.getElementById("root");
 const h = (tag, props = {}, ...kids) => {
-    const el = Object.assign(document.createElement(tag), props);
-    el.append(...kids.filter(k => k != null));
-    return el;
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.filter(k => k != null));
+  return el;
 };
-
-const BASE_URL = 'https://an-mustashar-api-production.up.railway.app';
-
 async function api(path, data) {
-    try {
-        const r = await fetch(`${BASE_URL}${path}`, data === undefined ? {} : {
-            method: 'POST',
-            headers: {'content-type': 'application/json'},
-            body: JSON.stringify(data)
-        });
-        const out = await r.json();
-        if (r.status === 401 && path !== '/api/login') { login(); throw new Error(out.error); }
-        if (!r.ok) throw new Error(out.error);
-        return out;
-    } catch (err) {
-        console.error('API request failed:', err);
-        throw err;
-    }
+  const r = await fetch(path, data === undefined ? {} :
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+  const out = await r.json();
+  if (r.status === 401 && path !== "/api/login") { login(); throw new Error(out.error); }
+  if (!r.ok) throw new Error(out.error);
+  return out;
 }
-
-const toast = text => { const t = h('div', {className: 'toast', textContent: text}); document.body.appendChild(t); setTimeout(() => t.remove(), 3000); };
-const button = (label, fn, cls = "") => h('button', {textContent: label, className: cls, onclick: fn});
+const toast = text => { const t = h("div", { className: "toast", textContent: text }); document.body.append(t); setTimeout(() => t.remove(), 4000); };
+const button = (label, fn, cls = "") => h("button", { textContent: label, className: cls, onclick: () => Promise.resolve(fn()).catch(e => toast(e.message)) });
 
 function login() {
-    const input = h('input', {type: 'password', placeholder: 'TikTok ليست كلمة مرور لوحة التحكم'});
-    root.replaceChildren(h('section', {}, h('h1', {textContent: 'AN STREAMER AI'}), input,
-        button('الدخول', async () => { await api('/api/login', { password: input.value }); init(); })));
+  const input = h("input", { type: "password", placeholder: "كلمة مرور لوحة التحكم (ليست كلمة مرور TikTok)", autocomplete: "current-password" });
+  root.replaceChildren(h("section", {}, h("h1", { textContent: "AN STREAMER AI" }), input,
+    button("دخول", async () => { await api("/api/login", { password: input.value }); init(); })));
 }
 
-const FIELDS = [
-    {id: 'persona_extra', label: "إضافات على شخصية المستشار", type: "textarea"},
-    {id: 'episode_topic', label: "موضوع الحلقة", type: "text"},
-    {id: 'ai_provider', label: "المزود", type: "select", options: [
-        {value: "openai", label: "OpenAI"},
-        {value: "anthropic", label: "Anthropic"}
-    ]},
-    {id: 'ai_base_url', label: "الرابط البديل (اختياري)", type: "text", placeholder: "إذا كنت تستخدم proxy"},
-    {id: 'voice_provider', label: "المزود", type: "select", options: [
-        {value: "openai", label: "OpenAI"},
-        {value: "elevenlabs", label: "ElevenLabs"}
-    ]},
-    {id: 'voice_base_url', label: "الرابط البديل للصوت (اختياري)", type: "text"},
-    {id: 'tiktok_username', label: "اسم مستخدم TikTok", type: "text"},
-    {id: 'secret_tiktok_sign_key', label: "مفتاح توقيع TikTok", type: "text"},
-    {id: 'sentences_per_segment', label: "جمل كل فقرة", type: "number"},
-    {id: 'replies_per_minute', label: "الردود في الدقيقة", type: "number"}
-];
-
-function formGroup(group, state) {
-    const inputs = group.map(field => {
-        if (field.type === 'select') {
-            const input = h('select', {...typeMap, type: undefined}, field.options.map(o => h('option', {value: o.value, textContent: o.label})));
-            input.value = state[field.id];
-            return h('label', {}, field.label, input);
-        } else if (field.type === 'textarea') {
-            const input = h('textarea', {value: state[field.id] ?? ''});
-            return h('label', {}, field.label, input);
-        } else {
-            const input = h('input', {type: field.type ?? 'text', step: 'any'});
-            if (field.id === 'tiktok_username' && !secret.tiktok_secret) input.placeholder = 'محفوظ - اتركه فارغاً للإبقاء';
-            if (state[field.id] !== undefined) input.value = state[field.id];
-            return h('label', {}, field.label, input);
-        }
-    });
-
-    const save = async () => {
-        const data = {}, secrets = {};
-        for (const [key, el] of Object.entries(inputs)) {
-            if (key.startsWith('secret:')) secrets[key.slice(7)] = el.value;
-            else data[el.type === 'checkbox' ? 'checked' : 'value'] = el.value;
-        }
-        await api('/api/settings', { ...data, secrets });
-        toast('تم الحفظ');
-    };
-
-    return h('div', {}, ...inputs, button('حفظ', save));
-}
-
-let statusBox;
-
-const render = (s) => {
-    const rows = [
-        ["الحالة", s.running ? "يعمل ومختبر" : "متوقف"],
-        ["الصوت", s.voice],
-        ["TikTok", s.ai],
-        ["الرابط", s.endpoint],
-        ["استوديو راي/المستشار", s.studio ? "يعمل ومختبر بالوضع التجريبي" : "غير مفعل بالوضع التجريبي"]
-    ];
-
-    statusBox.replaceChildren(...rows.map(([k, v]) => h('div', {}, h('small', {}, k), h('p', {}, v))));
-
-    const error = s.error ? h('div', {className: 'error', textContent: s.error}) : "";
-    const tiktokDetail = s.tiktok ? h('p', {textContent: s.tiktok.detail}) : "";
-    statusBox.appendChild(error);
-    statusBox.appendChild(tiktokDetail);
+const FIELDS = {
+  persona: [["persona_extra", "إضافات على شخصية المستشار", "textarea"], ["episode_topic", "موضوع الحلقة"], ["title", "عنوان البث"]],
+  ai: [["ai_provider", "المزود", ["demo", "openai", "anthropic"]], ["ai_base_url", "الرابط (للمتوافقين مع OpenAI)"], ["ai_model", "اسم النموذج"], ["secret:ai_key", "مفتاح API"], ["creativity", "الإبداع (0 إلى 1، لا يُرسل لـ Anthropic)", "number"], ["max_ai_calls_per_hour", "حد الطلبات في الساعة", "number"]],
+  voice: [["voice_provider", "المزود", ["browser", "openai", "elevenlabs"]], ["voice_base_url", "الرابط (OpenAI)"], ["voice_model", "نموذج الصوت (OpenAI)"], ["voice_name", "اسم أو معرف الصوت"], ["secret:voice_key", "مفتاح الصوت"], ["speech_rate", "السرعة (0.5 إلى 2)", "number"], ["pitch", "النبرة (صوت المتصفح)", "number"], ["volume", "مستوى الصوت (0 إلى 1)", "number"]],
+  tiktok: [["tiktok_username", "اسم مستخدم TikTok بدون كلمة مرور"], ["secret:tiktok_sign_key", "مفتاح Euler Stream (اختياري)"]],
+  broadcast: [["sentences_per_segment", "جمل كل فقرة", "number"], ["replies_per_minute", "أقصى ردود في الدقيقة", "number"], ["pause_seconds", "الصمت بين الجمل (ثوان)", "number"], ["allow_interrupt", "السماح بالمقاطعة", "checkbox"], ["background", "لون الخلفية", "color"], ["light", "لون الإضاءة", "color"]],
 };
 
-const control = async () => render(await api('/api/control', { action: 'toggle' }));
-
-const init = async () => {
-    const s = await api('/api/setup');
-
-    if (!s.username) {
-        return;
+function form(group, state) {
+  const inputs = {};
+  const rows = FIELDS[group].map(([key, label, type]) => {
+    const secret = key.startsWith("secret:");
+    let input;
+    if (Array.isArray(type)) input = h("select", {}, ...type.map(o => h("option", { value: o, textContent: o })));
+    else if (type === "textarea") input = h("textarea", {});
+    else input = h("input", { type: secret ? "password" : type || "text", step: "any" });
+    if (secret) input.placeholder = state.keys[key.slice(7)] ? "محفوظ — اتركه فارغاً للإبقاء" : "غير مُدخل";
+    else if (type === "checkbox") input.checked = state.settings[key];
+    else input.value = state.settings[key];
+    inputs[key] = input;
+    return h("label", {}, label, input);
+  });
+  const save = async () => {
+    const data = {}, secrets = {};
+    for (const [key, el] of Object.entries(inputs)) {
+      if (key.startsWith("secret:")) secrets[key.slice(7)] = el.value;
+      else {
+        const value = el.type === "checkbox" ? el.checked : el.value;
+        if (String(value) !== String(state.settings[key])) data[key] = value;
+      }
     }
+    await api("/api/settings", { ...data, secrets });
+    toast("تم الحفظ"); await init();
+  };
+  return h("div", {}, ...rows, button("حفظ", save));
+}
 
-    const {name: user, ...settings} = s.user;
+const control = action => async () => { render(await api("/api/control", { action })); };
+const test = kind => async () => { const r = await api(`/api/test/${kind}`, {}); toast((r.real ? "✅ " : "ℹ️ ") + r.text); };
 
-    statusBox = h('div', {}, "جاري تحميل الحالة...");
+let statusBox, logBox;
+function render(s) {
+  const rows = [["النظام", s.running ? "يعمل" : "متوقف"], ["الذكاء", s.ai], ["الصوت", s.voice], ["TikTok", s.tiktok],
+    ["صفحة المسرح", s.stage ? "Connected" : "Not Connected"], ["استوديو راوي/المستشار", s.studio ? "Connected" : "Not Connected"], ["الموضوع", s.topic || "—"], ["التعليقات", s.comments],
+    ["الإجابات", s.answers], ["الهدايا", s.gifts], ["بالانتظار", s.queue], ["المدة", `${Math.floor(s.uptime / 60)}:${String(s.uptime % 60).padStart(2, "0")}`]];
+  statusBox.replaceChildren(...rows.map(([k, v]) => h("div", { className: "stat" }, h("small", { textContent: k }), h("b", { textContent: v }))),
+    s.error ? h("p", { className: "error", textContent: s.error }) : "",
+    s.tiktok_detail ? h("p", { textContent: s.tiktok_detail }) : "");
+}
+const NAMES = { comment: "تعليق", gift: "هدية", follow: "متابع", answer: "رد", error: "خطأ" };
+const addLog = e => { logBox.prepend(h("li", { textContent: `${e.demo ? "[تجريبي] " : ""}${NAMES[e.kind]} — ${e.user}: ${e.text}` })); while (logBox.children.length > 100) logBox.lastChild.remove(); };
 
-    const source = state => h('main', {},
-        h('h1', {textContent: 'AN STREAMER AI'}),
-        h('section', {className: 'status'}, statusBox),
-        h('section', {className: 'actions'}, button('تشغيل', control), button('توقف', control)),
-        h('form', {onsubmit: e => e.preventDefault()}, formGroup(FIELDS, state))
-    );
-
-    const wsUrl = BASE_URL.replace(/^http/, 'ws') + '/api/stream';
-    const ws = new EventSource(wsUrl);
-    ws.onmessage = e => console.log('Event:', e.data);
-
-    root.replaceChildren(source(settings));
-    render(s);
-};
-
-login();
+let source;
+async function init() {
+  const state = await api("/api/state");
+  statusBox = h("div", { className: "grid" }); logBox = h("ul");
+  const user = h("input", { placeholder: "اسم المشاهد" }), text = h("input", { placeholder: "نص التعليق أو اسم الهدية" });
+  const send = kind => async () => { await api("/api/demo-event", { kind, user: user.value, text: text.value }); };
+  const section = (title, ...kids) => h("details", {}, h("summary", { textContent: title }), ...kids);
+  root.replaceChildren(
+    h("h1", { textContent: "AN STREAMER AI — المستشار" }),
+    h("section", {}, statusBox,
+      button("▶ تشغيل", control("start")), button("⏸ إيقاف", control("stop")), button("🛑 طوارئ", control("emergency"), "danger"),
+      h("a", { href: "stage.html", target: "_blank", textContent: "فتح المسرح 9:16 (المذيع والصوت)" }),
+      h("a", { href: "/studio/", target: "_blank", textContent: "فتح استوديو الشخصيات (راوي والمستشار)" })),
+    section("١. المستشار وشخصيته", form("persona", state)),
+    section("٢. الذكاء الاصطناعي", h("p", { textContent: "المفتاح من لوحة المطورين لدى OpenAI أو Anthropic أو مزود متوافق (خدمة مدفوعة غالباً). احفظ ثم اختبر. تغيير المزود أو الرابط يمسح المفتاح المحفوظ." }), form("ai", state), button("اختبار الذكاء", test("ai"))),
+    section("٣. الصوت", h("p", { textContent: "browser مجاني وجودته حسب هاتفك. openai أو elevenlabs يحتاجان مفتاحاً من موقعهما." }), form("voice", state), button("اختبار الصوت", test("voice"))),
+    section("٤. TikTok (غير رسمي، على مسؤوليتك)", h("p", { textContent: "قراءة فقط: تعليقات ومتابعون وهدايا. قد يتوقف أو يخالف شروط TikTok. لا تدخل كلمة مرور أو OTP." }), form("tiktok", state), button("اتصال", control("tiktok_connect")), button("قطع", control("tiktok_disconnect"))),
+    section("٥. البث والمظهر", form("broadcast", state)),
+    section("٦. أحداث تجريبية", user, text, button("تعليق", send("comment")), button("هدية", send("gift")), button("متابع", send("follow"))),
+    section("٧. السجل المباشر", logBox));
+  render(state.status); state.log.forEach(addLog);
+  source?.close();
+  source = new EventSource("/api/stream");
+  source.onmessage = m => { const e = JSON.parse(m.data); if (e.type === "status") render(e); if (e.type === "log") addLog(e); };
+}
+init().catch(() => {});
