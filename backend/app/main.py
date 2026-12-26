@@ -13,11 +13,16 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from app.ai import AgentAI
-from app.classify import classifier
-from app.hub import hub
-from app.engine import Engine
-from app.voice import voice
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parent))
+
+from ai import AgentAI
+from classify import classifier
+from hub import hub
+from engine import Engine
+from voice import voice
+
 
 FRONTEND = Path(__file__).resolve().parent[2] / 'frontend'
 STUDIO = Path(__file__).resolve().parent[2] / 'studio'
