@@ -1,13 +1,16 @@
 const root = document.getElementById('root');
+
 const h = (tag, props = {}, ...kids) => {
     const el = Object.assign(document.createElement(tag), props);
     el.append(...kids.filter(k => k != null));
     return el;
 };
 
+const BASE_URL = 'https://an-mustashar-api-production.up.railway.app';
+
 async function api(path, data) {
     try {
-        const r = await fetch(path, data === undefined ? {} : {
+        const r = await fetch(`${BASE_URL}${path}`, data === undefined ? {} : {
             method: 'POST',
             headers: {'content-type': 'application/json'},
             body: JSON.stringify(data)
@@ -80,7 +83,7 @@ function formGroup(group, state) {
     return h('div', {}, ...inputs, button('حفظ', save));
 }
 
-let statusBox, logBox;
+let statusBox;
 
 const render = (s) => {
     const rows = [
@@ -100,11 +103,9 @@ const render = (s) => {
 };
 
 const control = async () => render(await api('/api/control', { action: 'toggle' }));
-const kind = async () => render(await api('/api/test/${kind}'));
 
 const init = async () => {
-    const res = await api('/api/demo-event', {kind: 'user.value.text'});
-    const s = await api('/api/setup', {kind: 'user.value.text'});
+    const s = await api('/api/setup');
 
     if (!s.username) {
         return;
@@ -112,18 +113,17 @@ const init = async () => {
 
     const {name: user, ...settings} = s.user;
 
-    const summary = h('details', {}, h('summary', {textContent: 'ملخص'}), h('p', {}, ''));
     statusBox = h('div', {}, "جاري تحميل الحالة...");
 
     const source = state => h('main', {},
         h('h1', {textContent: 'AN STREAMER AI'}),
-        h('section', {className: 'status'}, statusBox,),
-        h('section', {className: 'actions'}, button('تشغيل', control), button('توقف', control), button('ديمو', kind)),
-        h('form', {onsubmit: e => e.preventDefault()}, formGroup(FIELDS, state)),
-        summary
+        h('section', {className: 'status'}, statusBox),
+        h('section', {className: 'actions'}, button('تشغيل', control), button('توقف', control)),
+        h('form', {onsubmit: e => e.preventDefault()}, formGroup(FIELDS, state))
     );
 
-    const ws = new EventSource('/api/stream');
+    const wsUrl = BASE_URL.replace(/^http/, 'ws') + '/api/stream';
+    const ws = new EventSource(wsUrl);
     ws.onmessage = e => console.log('Event:', e.data);
 
     root.replaceChildren(source(settings));
