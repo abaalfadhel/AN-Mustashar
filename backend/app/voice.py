@@ -142,6 +142,7 @@ async def synthesize(
             detail = error_data.get("detail", error_data) if isinstance(error_data, dict) else error_data
             if isinstance(detail, dict):
                 message = detail.get("message") or detail.get("detail") or detail.get("status") or str(detail)
+                message = str(message)
                 status = detail.get("status")
                 if status and str(status) not in message:
                     message = f"{status}: {message}"
