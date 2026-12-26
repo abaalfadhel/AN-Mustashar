@@ -136,7 +136,28 @@ async def synthesize(
     if response.status_code == 429:
         raise VoiceError("تم تجاوز الحصة أو حد الطلبات لدى ElevenLabs.")
     if response.status_code >= 400:
-        raise VoiceError(f"فشل توليد الصوت من ElevenLabs (HTTP {response.status_code}).")
+        # Keep provider diagnostics useful while ensuring credentials are never exposed.
+        try:
+            error_data = response.json()
+            detail = error_data.get("detail", error_data) if isinstance(error_data, dict) else error_data
+            if isinstance(detail, dict):
+                message = detail.get("message") or detail.get("detail") or detail.get("status") or str(detail)
+                status = detail.get("status")
+                if status and str(status) not in message:
+                    message = f"{status}: {message}"
+            else:
+                message = str(detail)
+        except (ValueError, TypeError):
+            message = response.text or "لم تُرجع الخدمة تفاصيل إضافية."
+
+        message = redact_secrets(message)
+        message = re.sub(r"[
+	]+", " ", message).strip()
+        message = message[:500] if message else "لم تُرجع الخدمة تفاصيل إضافية."
+        raise VoiceError(
+            f"فشل توليد الصوت من ElevenLabs (HTTP {response.status_code}). "
+            f"تفاصيل آمنة من المزود: {message}"
+        )
     if not response.content:
         raise VoiceError("أعاد ElevenLabs ملف صوت فارغاً.")
     return response.content
