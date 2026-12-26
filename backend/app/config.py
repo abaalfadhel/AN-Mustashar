@@ -35,6 +35,9 @@ if _HAS_PYDANTIC_SETTINGS:
 
         owner_access_token: str = ""
 
+        gemini_api_key: str = ""
+        gemini_model: str = "gemini-3.8-flash"
+
         deepseek_api_key: str = ""
         deepseek_base_url: str = "https://api.deepseek.com"
         deepseek_model: str = "deepseek-chat"
@@ -75,6 +78,9 @@ else:
         allowed_origins: str = os.getenv("ALLOWED_ORIGINS", "https://abaalfadhel.github.io")
 
         owner_access_token: str = os.getenv("OWNER_ACCESS_TOKEN", "")
+
+        gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+        gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
         deepseek_api_key: str = os.getenv("DEEPSEEK_API_KEY", "")
         deepseek_base_url: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
@@ -132,6 +138,7 @@ def redact_secrets(text: Any) -> str:
     candidates = {
         settings.owner_access_token,
         settings.deepseek_api_key,
+        settings.gemini_api_key,
         settings.elevenlabs_api_key,
         settings.tiktok_webhook_secret,
         *_EXTRA_SECRETS,
