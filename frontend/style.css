@@ -1,0 +1,35 @@
+*{box-sizing:border-box}
+body{margin:0;background:#070b12;color:#e8eef8;font:16px/1.6 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:1.3rem}
+section,details{background:#111827;border-radius:14px;padding:12px;margin-bottom:12px}
+summary{cursor:pointer;font-weight:700}
+label{display:block;margin:8px 0}
+input,select,textarea{display:block;width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:inherit;font:inherit}
+input[type=checkbox]{width:auto}
+input[type=color]{height:44px}
+button{padding:10px 16px;margin:6px 0 0 6px;border:0;border-radius:8px;background:#1479b8;color:#fff;font:inherit}
+.danger{background:#b4233f}
+a{color:#35c8ff;display:block;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#0b1220;border-radius:8px;padding:6px;text-align:center;overflow-wrap:anywhere}
+.stat small{display:block;opacity:.7}
+.grid p{grid-column:1/-1;margin:0}
+.error{color:#ff8095}
+.toast{position:fixed;bottom:16px;inset-inline:16px;background:#1e293b;padding:12px;border-radius:10px;z-index:9}
+.stage-body{display:grid;place-items:center;height:100dvh;overflow:hidden;background:#000}
+#stage{position:relative;height:min(100dvh,177.78vw);aspect-ratio:9/16;background:#14100d}
+#scene{width:100%;height:100%;display:block}
+#stage header{position:absolute;bottom:1%;font-size:.85rem;line-height:1.3;inset-inline:5%;text-align:center}
+#stage header *{display:block;font-style:normal}
+#stage header em{font-size:.75rem;opacity:.8}
+#state{position:absolute;bottom:25%;inset-inline:0;text-align:center;color:#ffc25c;text-shadow:0 1px 4px #000}
+#subtitle{position:absolute;bottom:12%;inset-inline:5%;text-align:center;background:#000a;border-radius:10px;padding:6px;min-height:2.5em}
+#begin{position:absolute;bottom:4%;left:25%;right:25%}
+#preview{position:absolute;top:20%;right:4px;display:grid}
+#preview[hidden]{display:none}
+#tv{position:absolute;z-index:0;overflow:hidden;pointer-events:none;direction:ltr;background:#131722}
+#tv .tradingview-widget-container{width:100%;height:100%}
+#scene{position:relative;z-index:1}
+#credit{position:absolute;z-index:2;margin:0;font-size:8px;line-height:10px;color:#8d8170;text-decoration:none;direction:ltr}
+#stage header,#state,#subtitle,#begin,#preview{z-index:2}

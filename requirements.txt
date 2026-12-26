@@ -1,0 +1,5 @@
+starlette
+uvicorn
+requests
+cryptography
+# اختياري (موصل TikTok غير الرسمي): pip install TikTokLive
