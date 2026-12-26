@@ -1,32 +1,33 @@
-import asyncio
-import contextlib
-import json
-import os
-import secrets
-import time
+import asyncio, contextlib, hmac, json, os, secrets, time
+from collections import defaultdict, deque
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
-from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-import sys
-from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent))
+from .ai import AI
+from .engine import Engine
+from .hub import Hub
+from .store import Store, SECRETS
+from .tiktok import TikTok
+from . import voice
 
-from ai import AgentAI
-from classify import classifier
-from hub import hub
-from engine import Engine
-from voice import voice
-
-
-FRONTEND = Path(__file__).resolve().parent[2] / 'frontend'
-STUDIO = Path(__file__).resolve().parent[2] / 'studio'
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+STUDIO = Path(__file__).resolve().parents[2] / "studio"
 SESSION_SECONDS = 12 * 3600
+CSP = ("default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://s3.tradingview.com; "
+       "frame-src https://*.tradingview.com https://*.tradingview-widget.com; media-src 'self' blob:; "
+       "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+STUDIO_CSP = ("default-src 'self' data: blob:; "
+              "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://s3.tradingview.com; "
+              "connect-src 'self' https://api.deepseek.com https://api.elevenlabs.io https://*.tradingview.com https://*.tradingview-widget.com; "
+              "img-src 'self' data: blob: https://*.tradingview.com; "
+              "frame-src https://*.tradingview.com https://*.tradingview-widget.com; "
+              "media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 
 
 class SecurityHeaders:
@@ -34,106 +35,156 @@ class SecurityHeaders:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope['type'] in ("http", "websocket"):
-            async def send_wrapper(message):
-                if message['type'] == 'http.response.start':
-                    headers = dict(message.get('headers', []))
-                    headers.update({
-                        b'x-content-type-options': b'nosniff',
-                        b'access-control-allow-origin': b'*',
-                        b'cache-control': b'no-store, no-cache, must-revalidate'
-                    })
-                    message['headers'] = [[k, v] for k, v in headers.items()]
-                await send(message)
-            await self.app(scope, receive, send_wrapper)
-        else:
-            await self.app(scope, receive, send)
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        csp = STUDIO_CSP if path.startswith("/studio") else CSP
+
+        async def wrapped(message):
+            if message["type"] == "http.response.start":
+                message["headers"] = list(message.get("headers", [])) + [
+                    (b"content-security-policy", csp.encode()), (b"x-content-type-options", b"nosniff"),
+                    (b"referrer-policy", b"strict-origin-when-cross-origin"), (b"cache-control", b"no-store")]
+            await send(message)
+        await self.app(scope, receive, wrapped if scope["type"] == "http" else send)
 
 
 def create_app(data_dir=None, password=None):
-    password = password or os.environ.get("ADMIN_PASSWORD", "")
-    if not password:
-        store = DataStore(os.environ.get("DATA_DIR", "."))
-    else:
-        store = DataStore(data_dir or os.environ.get("DATA_DIR", "."))
-        store.setup(password)
+    password = password or os.getenv("ADMIN_PASSWORD", "")
+    if len(password) < 10:
+        raise SystemExit("ضع ADMIN_PASSWORD بطول 10 أحرف على الأقل")
+    store = Store(data_dir or os.getenv("DATA_DIR", "data"))
+    hub = Hub()
+    engine = Engine(store, AI(store), hub)
+    tiktok = TikTok(store, engine)
+    sessions, attempts = {}, defaultdict(deque)
 
-    engine = Engine(store, store)
-    sessions = {}
+    def limited(key, maximum, window=60):
+        q, now = attempts[key], time.monotonic()
+        while q and now - q[0] > window:
+            q.popleft()
+        if len(q) >= maximum:
+            return True
+        q.append(now)
+        return False
 
-    def get_token(request):
-        return request.cookies.get('SESSION_COOKIE')
+    def authed(request):
+        return sessions.get(request.cookies.get("session", ""), 0) > time.time()
 
     def status():
-        ai_denv = "ai" if os.environ.get("ai_provider") == "demo" else ""
-        if q_config['secret']['ai_secret'] or ai_denv:
-            voice_denv = "voice" if os.environ.get("voice_provider") == "demo" else ""
-            if not (q_config['secret']['voice_key'] or q_config['secret']['ai_voice'] or voice_denv):
-                return {"tiktok_detail": str(q_config['ai']['detail'])}
-            return {"tiktok_detail": str(q_config['ai']['detail']) + " - " + str(hub.has_studio())}
-        return {"tiktok_detail": "Not configured"}
+        s = store.settings()
+        ai = "Demo" if s["ai_provider"] == "demo" else (
+            "Configured" if store.secret("ai_key") and s["ai_model"] else "Configuration Required")
+        if engine.error:
+            ai = "Error"
+        sound = "Browser" if s["voice_provider"] == "browser" else (
+            "Configured" if store.secret("voice_key") and s["voice_name"] else "Configuration Required")
+        return {**engine.snapshot(), "ai": ai, "voice": sound, "tiktok": tiktok.state,
+                "tiktok_detail": tiktok.detail, "studio": hub.has_studio()}
 
-    async def body_request(request):
-        body = await request.body()
-        if not body:
-            return {}
-        try:
-            return json.loads(body)
-        except Exception:
-            raise ValueError("Invalid JSON payload")
+    async def body(request):
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            raise ValueError("JSON فقط")
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > 16_000:
+                raise ValueError("الطلب كبير")
+        data = json.loads(raw or b"{}")
+        if not isinstance(data, dict):
+            raise ValueError("JSON غير صالح")
+        return data
 
-    async def endpoint(request):
-        origin = request.headers.get('origin')
-        if origin and origin not in request.headers.get("host", ""):
-            if request.method != "POST":
-                return JSONResponse({"error": 'غير معروف', 'origin': origin}, status_code=425)
-
-        try:
-            data = await body_request(request)
-            return JSONResponse({"status": "received", "data": data})
-        except ValueError as err:
-            return JSONResponse({"error": str(err)}, status_code=502)
-        except Exception:
-            return JSONResponse({"error": "حدث خطأ غير متوقع"}, status_code=500)
+    def api(handler, public=False):
+        async def endpoint(request: Request):
+            ip = request.client.host
+            if not public and not authed(request):
+                return JSONResponse({"error": "سجّل الدخول"}, 401)
+            if request.method == "POST":
+                origin = request.headers.get("origin")
+                if origin and origin.split("://", 1)[-1] != request.headers.get("host"):
+                    return JSONResponse({"error": "مصدر غير مسموح"}, 403)
+                if limited(("post", ip), 300):
+                    return JSONResponse({"error": "طلبات كثيرة"}, 429)
+            try:
+                result = await handler(request)
+            except (ValueError, TypeError) as exc:
+                return JSONResponse({"error": str(exc)}, 400)
+            except RuntimeError as exc:
+                return JSONResponse({"error": str(exc)}, 502)
+            except Exception as exc:
+                return JSONResponse({"error": type(exc).__name__}, 502)
+            return result if isinstance(result, Response) else JSONResponse(result)
+        return endpoint
 
     async def login(request):
-        origin = request.headers.get("origin")
-        if origin and origin not in request.headers.get("host", ""):
-            return JSONResponse({"error": "غير معروف"}, status_code=425)
-
-        d = await body_request(request)
-        if not secrets.compare_digest(d.get('password', ''), password):
-            await asyncio.sleep(1)
-            return JSONResponse({'error': 'خطأ كلمة السر'}, status_code=401)
-
-        session_token = secrets.token_hex(32)
-        sessions[session_token] = {"time": time.time(), "SESSION_SECONDS": SESSION_SECONDS}
-
-        response = JSONResponse({"token": session_token})
-        response.set_cookie(
-            key='SESSION_COOKIE',
-            value=session_token,
-            max_age=SESSION_SECONDS,
-            httponly=True,
-            samesite='lax'
-        )
+        if limited(("login", request.client.host), 5):
+            return JSONResponse({"error": "محاولات كثيرة، انتظر دقيقة"}, 429)
+        given = str((await body(request)).get("password", ""))
+        if not hmac.compare_digest(given.encode(), password.encode()):
+            return JSONResponse({"error": "كلمة المرور خطأ"}, 401)
+        token = secrets.token_urlsafe(32)
+        sessions[token] = time.time() + SESSION_SECONDS
+        response = JSONResponse({"ok": True})
+        response.set_cookie("session", token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
+                            secure=os.getenv("COOKIE_SECURE", "1") == "1")
         return response
 
+    async def state(request):
+        return {"status": status(), "settings": store.settings(), "log": list(engine.log),
+                "keys": {k: bool(store.secret(k)) for k in SECRETS}}
+
     async def save(request):
-        data = await body_request(request)
-        secrets_data = data.pop('secrets', {})
-        for k, v in secrets_data.items():
-            store.set_secret(k, v)
+        data = await body(request)
+        keys = data.pop("secrets", {})
         store.update(data)
-        return JSONResponse({"status": "نجاح"})
+        for name, value in keys.items():
+            if value:
+                store.set_secret(name, value)
+        return {"ok": True}
 
     async def control(request):
-        data = await body_request(request)
-        action = data.get("action")
-        engine.step_action(action)
-        return JSONResponse({"status": "تم"})
+        action = (await body(request)).get("action")
+        if action == "start":
+            engine.start()
+        elif action in ("stop", "emergency"):
+            await engine.stop(emergency=action == "emergency")
+            if action == "emergency":
+                await tiktok.disconnect()
+        elif action == "tiktok_connect":
+            tiktok.connect()
+        elif action == "tiktok_disconnect":
+            await tiktok.disconnect()
+        else:
+            raise ValueError("أمر غير معروف")
+        return status()
+
+    async def demo_event(request):
+        d = await body(request)
+        if d.get("kind") not in ("comment", "gift", "follow"):
+            raise ValueError("نوع غير معروف")
+        priority = engine.add_event(d["kind"], d.get("user") or "مشاهد تجريبي", d.get("text", ""), demo=True)
+        return {"priority": priority}
+
+    async def test_ai(request):
+        if store.settings()["ai_provider"] == "demo":
+            return {"real": False, "text": "وضع تجريبي: لا يوجد مزود متصل"}
+        parts = await asyncio.to_thread(engine.ai.reply, "فحص", "ما هو وقف الخسارة؟")
+        return {"real": True, "text": " ".join(parts)}
 
     async def test_voice(request):
+        audio = await asyncio.to_thread(voice.synthesize, store, "مرحباً، أنا المستشار، مذيع بالذكاء الاصطناعي.")
+        if audio is None:
+            return {"real": False, "text": "صوت المتصفح: اختبره من صفحة المسرح"}
+        return {"real": True, "text": f"استلمنا {len(audio)} بايت من المزود"}
+
+    async def spoken(request):
+        engine.done(str((await body(request)).get("id")))
+        return {"ok": True}
+
+    async def audio(request):
+        data = engine.audio.get(request.path_params["uid"])
+        return Response(data, media_type="audio/mpeg") if data else Response(status_code=404)
+
+    async def stream(request):
         role_param = request.query_params.get("role", "panel")
         role = role_param if role_param in ("stage", "studio") else "panel"
         queue = hub.connect(role)
@@ -142,68 +193,41 @@ def create_app(data_dir=None, password=None):
         async def events():
             try:
                 yield f"data: {json.dumps({'type': 'hello', 'settings': settings}, ensure_ascii=False)}\n\n"
-                while True:
+                while authed(request):
                     try:
                         msg = await asyncio.wait_for(queue.get(), 2)
                     except asyncio.TimeoutError:
                         msg = {"type": "status", **status()}
                     yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
-                    if msg.get("type") == "replaced":
+                    if msg["type"] == "replaced":
                         return
-            except Exception:
-                pass
             finally:
                 hub.disconnect(queue)
-
         return StreamingResponse(events(), media_type="text/event-stream")
 
     async def health(request):
-        return Response("OK: True")
+        return {"ok": True}
 
     @contextlib.asynccontextmanager
     async def lifespan(app):
         yield
         await engine.stop()
-        try:
-            await tiktok.disconnect()
-        except Exception:
-            pass
+        await tiktok.disconnect()
 
-    middleware = [
-        Middleware(SecurityHeaders),
-        Middleware(
-            CORSMiddleware,
-            allow_origins=["*"],
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
-        )
-    ]
-
-    routes = [
-        Route("/api/health", health, methods=["GET", "POST"]),
-        Route("/api/login", login, methods=["POST"]),
-        Route("/api/state", endpoint),
-        Route("/api/settings", save, methods=["POST"]),
-        Route("/api/control", control, methods=["POST"]),
-        Route("/api/demo-event", endpoint),
-        Route("/api/test_ai", endpoint),
-        Route("/api/test_voice", test_voice),
-        Route("/api/spoken", endpoint, methods=["POST"]),
-        Route("/api/audio", endpoint),
-        Route("/api/stream", test_voice),
-    ]
-
-    if STUDIO.exists():
-        routes.append(Mount("/studio", StaticFiles(directory=STUDIO, html=True)))
-    routes.append(Mount("/", StaticFiles(directory=FRONTEND, html=True)))
-
-    app = Starlette(
-        lifespan=lifespan,
-        middleware=middleware,
-        routes=routes
-    )
-
-    app.state.engine = engine
-    app.state.store = store
+    app = Starlette(lifespan=lifespan, middleware=[Middleware(SecurityHeaders)], routes=[
+        Route("/api/health", api(health, public=True)),
+        Route("/api/login", api(login, public=True), methods=["POST"]),
+        Route("/api/state", api(state)),
+        Route("/api/settings", api(save), methods=["POST"]),
+        Route("/api/control", api(control), methods=["POST"]),
+        Route("/api/demo-event", api(demo_event), methods=["POST"]),
+        Route("/api/test/ai", api(test_ai), methods=["POST"]),
+        Route("/api/test/voice", api(test_voice), methods=["POST"]),
+        Route("/api/spoken", api(spoken), methods=["POST"]),
+        Route("/api/audio/{uid}", api(audio)),
+        Route("/api/stream", api(stream)),
+        *([Mount("/studio", StaticFiles(directory=STUDIO, html=True))] if STUDIO.exists() else []),
+        Mount("/", StaticFiles(directory=FRONTEND, html=True)),
+    ])
+    app.state.engine, app.state.store = engine, store
     return app
