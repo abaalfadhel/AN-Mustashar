@@ -151,8 +151,7 @@ async def synthesize(
             message = response.text or "لم تُرجع الخدمة تفاصيل إضافية."
 
         message = redact_secrets(message)
-        message = re.sub(r"[
-	]+", " ", message).strip()
+        message = re.sub(r"[\r\n\t]+", " ", message).strip()
         message = message[:500] if message else "لم تُرجع الخدمة تفاصيل إضافية."
         raise VoiceError(
             f"فشل توليد الصوت من ElevenLabs (HTTP {response.status_code}). "
