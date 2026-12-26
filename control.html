@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070a12">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <title>AN-Mustashar | شاشة التحكم</title>
+  <style>
+    :root{
+      --bg:#060911;--sidebar:#0b101d;--card:#0e1525;--line:#22304d;
+      --gold:#e6bd64;--blue:#38bdf8;--violet:#a78bfa;--ok:#34d399;--err:#f87171;--warn:#fbbf24;
+      --text:#f1f5f9;--muted:#94a3b8;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100dvh;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+    .app{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:100dvh}
+    aside{background:var(--sidebar);border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:6px}
+    .logo{display:flex;align-items:center;gap:10px;padding:4px 4px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+    .logo img{width:34px;height:34px;border-radius:10px;border:1px solid var(--gold)}
+    .logo strong{font-size:15px;color:var(--gold);display:block}
+    .logo small{color:var(--muted);font-size:11px}
+    .nav-btn{border:1px solid transparent;background:transparent;color:var(--muted);padding:11px 12px;border-radius:12px;text-align:right;font:inherit;font-size:13.5px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:.15s}
+    .nav-btn:hover{background:#121b30;color:var(--text)}
+    .nav-btn.active{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.38);color:#fff;font-weight:700}
+    main{padding:16px;overflow:auto}
+    .topbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+    .topbar h1{margin:0;font-size:20px;color:var(--gold)}
+    .chips{display:flex;flex-wrap:wrap;gap:6px}
+    .chip{padding:5px 10px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);background:#0b1120;color:var(--muted)}
+    .chip.ok{border-color:rgba(52,211,153,.5);color:var(--ok)}
+    .chip.bad{border-color:rgba(248,113,113,.45);color:var(--err)}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+    .card h2{margin:0 0 11px;font-size:15px;color:var(--blue)}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+    .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+    .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px}
+    label{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
+    input,textarea,select{width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:#070b14;color:var(--text);font:inherit}
+    textarea{min-height:92px;resize:vertical}
+    button{border:1px solid var(--line);border-radius:11px;padding:10px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:#162038;color:var(--text);transition:.15s}
+    button:hover{border-color:var(--blue)}
+    button.primary{background:linear-gradient(135deg,var(--gold),#c99c3c);color:#141008;border-color:transparent}
+    button.danger{background:#5b1f24;border-color:#9b2c2c;color:#ffe4e6}
+    button.active{border-color:var(--gold);background:rgba(230,189,100,.16);color:var(--gold)}
+    .status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:14px}
+    .stat{background:#090f1d;border:1px solid var(--line);border-radius:14px;padding:10px}
+    .stat small{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+    .stat strong{font-size:13px}
+    .pair-box{display:grid;gap:10px;background:#080d18;border:1px dashed var(--gold);border-radius:14px;padding:14px}
+    .pair-code{font-size:28px;font-weight:900;letter-spacing:5px;color:var(--gold);text-align:center;font-family:ui-monospace,monospace}
+    .log{max-height:280px;overflow:auto;display:grid;gap:6px}
+    .log-item{padding:8px 10px;border-radius:10px;background:#090f1c;border:1px solid #1b2740;font-size:12.5px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+    .log-item span.src{color:var(--violet);font-size:11px;white-space:nowrap}
+    .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:10px}
+    .chk{padding:10px;border-radius:12px;border:1px solid var(--line);background:#090e1a;font-size:12.5px}
+    .chk.ok{border-color:rgba(52,211,153,.45)}
+    .chk.bad{border-color:rgba(248,113,113,.45)}
+    .hidden{display:none!important}
+    .tab-pane{display:none}
+    .tab-pane.active{display:block}
+    .login-wrap{max-width:460px;margin:8vh auto;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:22px}
+    .login-wrap h1{margin:0 0 8px;color:var(--gold);font-size:22px}
+    .msg{padding:9px 12px;border-radius:10px;background:#090f1c;border:1px solid var(--line);color:var(--gold);font-size:12.5px;margin-top:8px}
+    @media(max-width:840px){
+      .app{grid-template-columns:1fr}
+      aside{flex-direction:row;overflow-x:auto;border-left:0;border-bottom:1px solid var(--line);padding:10px}
+      .logo{display:none}
+      .nav-btn{white-space:nowrap;padding:9px 11px;font-size:12.5px}
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <section id="loginView" class="login-wrap">
+    <h1>🎛️ شاشة التحكم — AN-Mustashar AI</h1>
+    <p style="color:var(--muted);font-size:13px;line-height:1.7">اتصل بالخلفية للتحكم الكامل بـ <strong>شاشة التسجيل</strong> (الآيفون) عن بُعد دون الحاجة للمسها.</p>
+    <label>رابط الخلفية (Backend URL)</label>
+    <input id="apiInput" placeholder="https://your-backend.onrender.com">
+    <label>رمز المالك (OWNER_ACCESS_TOKEN — في الذاكرة فقط)</label>
+    <input id="tokenInput" type="password" autocomplete="off" placeholder="أدخل رمز المالك">
+    <button class="primary" id="connectBtn" style="width:100%;margin-top:12px">دخول إلى شاشة التحكم</button>
+    <div id="loginMsg" class="msg">لم يتم الاتصال بعد.</div>
+  </section>
+
+  <!-- MAIN CONTROL STUDIO -->
+  <div id="studioApp" class="app hidden">
+    <aside>
+      <div class="logo">
+        <img src="./icon.svg" alt="AN">
+        <div><strong>شاشة التحكم</strong><small>AN-Mustashar AI v4.1.0</small></div>
+      </div>
+      <button class="nav-btn active" data-tab="live">🎙️ البث والحديث</button>
+      <button class="nav-btn" data-tab="recording">📺 شاشة التسجيل</button>
+      <button class="nav-btn" data-tab="anims">🎭 الحركات (17)</button>
+      <button class="nav-btn" data-tab="visuals">💡 الإضاءة والكاميرا</button>
+      <button class="nav-btn" data-tab="overlays">📊 الشارت والشريط</button>
+      <button class="nav-btn" data-tab="topics">📚 المواضيع</button>
+      <button class="nav-btn" data-tab="logs">🧾 السجل</button>
+      <button class="nav-btn" data-tab="settings">🛠️ الإعدادات والمفاتيح</button>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <h1>شاشة التحكم الكاملة</h1>
+        <div class="chips">
+          <span class="chip" id="cBackend">Backend</span>
+          <span class="chip" id="cRec">شاشة التسجيل</span>
+          <span class="chip" id="cDeepseek">DeepSeek</span>
+          <span class="chip" id="cEleven">ElevenLabs</span>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="stat"><small>حالة الجلسة</small><strong id="stSession">—</strong></div>
+        <div class="stat"><small>Autopilot</small><strong id="stAuto">متوقف</strong></div>
+        <div class="stat"><small>الموضوع</small><strong id="stTopic">—</strong></div>
+        <div class="stat"><small>الصوت</small><strong id="stMute">مفعّل</strong></div>
+        <div class="stat"><small>الكاميرا / النسبة</small><strong id="stRatio">9:16</strong></div>
+        <div class="stat"><small>الحركة</small><strong id="stAnim">idle</strong></div>
+      </div>
+
+      <!-- TAB 1: LIVE SPEECH -->
+      <section class="tab-pane active" id="tab-live">
+        <div class="card">
+          <h2>التحدث والتحكم الفوري بالمذيع</h2>
+          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <button id="modeAsk" class="active">🧠 اسأل المستشار (DeepSeek)</button>
+            <button id="modeDirect">🎙 تحدث بالنص مباشرة (كما هو)</button>
+          </div>
+          <textarea id="sayText" placeholder="اكتب سؤالاً أو نصاً ليظهر فوراً بصوت وحركة الروبوت على شاشة التسجيل..."></textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="primary" id="sendSay">إرسال وتشغيل على شاشة التسجيل</button>
+            <button id="btnAuto">▶ تشغيل Autopilot</button>
+            <button id="btnPause">⏸ إيقاف مؤقت / مقاطعة</button>
+            <button id="btnResume">▶ استئناف</button>
+            <button id="btnNext">⏭ الفقرة التالية</button>
+            <button class="danger" id="btnStop">🛑 إنهاء البث (وداع)</button>
+          </div>
+          <div class="msg" id="liveMsg">جاهز.</div>
+        </div>
+
+        <div class="card">
+          <h2>عبارات سريعة بضغطة واحدة</h2>
+          <div class="grid3" id="quickPhrases">
+            <button data-q="أهلاً وسهلاً بكل المتابعين الجدد في بث المستشار، يسعدنا وجودكم معنا." data-a="greeting">👋 ترحيب عام</button>
+            <button data-q="شكراً جزيلاً لدعمكم الرائع وتفاعلكم المستمر معنا في البث." data-a="thanking">🙏 شكر المتابعين</button>
+            <button data-q="شكراً من القلب على الهدية الجميلة، دعمكم يصنع الفرق دائماً." data-a="gift_reaction">🎁 شكر هدية</button>
+            <button data-q="تذكير مهم: هذا البث تعليمي فقط، ولا نقدم أي توصيات مالية أو وعود أرباح." data-a="serious">⚠️ تذكير تعليمي</button>
+            <button data-q="نصل إلى ختام بثنا اليوم، شكراً لحضوركم وأراكم في البث القادم بإذن الله." data-a="goodbye">👋 ختام ووداع</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>الصوت عن بُعد</h2>
+          <div class="grid2">
+            <div>
+              <label>سرعة الكلام (<span id="lblSpeed">1.00</span>x)</label>
+              <input id="rngSpeed" type="range" min="0.7" max="1.3" step="0.05" value="1">
+            </div>
+            <div>
+              <label>مستوى الصوت (<span id="lblVol">100</span>%)</label>
+              <input id="rngVol" type="range" min="0" max="1" step="0.05" value="1">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="primary" id="saveAudioBtn">تطبيق الصوت</button>
+            <button id="btnMute">🔇 كتم شاشة التسجيل</button>
+            <button id="btnUnmute">🔊 إلغاء الكتم</button>
+            <button class="danger" id="btnStopAudio">⏹ إيقاف الصوت فوراً</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: RECORDING SCREEN (iPhone) -->
+      <section class="tab-pane" id="tab-recording">
+        <div class="card">
+          <h2>التحكم المباشر بشاشة التسجيل (iPhone)</h2>
+          <div class="grid3">
+            <button id="rcMute">🔇 كتم الصوت</button>
+            <button id="rcUnmute">🔊 تشغيل الصوت</button>
+            <button class="danger" id="rcStopAudio">⏹ إيقاف الصوت</button>
+            <button id="rcReload">🔄 تحديث شاشة التسجيل</button>
+            <button id="rcSafeOn">📐 إظهار Safe Area</button>
+            <button id="rcSafeOff">📐 إخفاء Safe Area</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>ربط شاشة التسجيل الجديدة</h2>
+          <p style="color:var(--muted);font-size:13px;line-height:1.7">افتح الرابط على الآيفون مرة واحدة فقط ليعمل بعدها كشاشة مشاهدة واستماع صافية دون أي أزرار أو إعدادات.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="primary" id="genPairBtn">🔗 توليد رابط ورمز ربط</button>
+            <button id="newSessBtn">🔄 إنشاء جلسة جديدة</button>
+          </div>
+          <div id="pairBox" class="pair-box hidden" style="margin-top:12px">
+            <div class="pair-code" id="pairCodeText">--------</div>
+            <label>رابط شاشة التسجيل (افتحه على الآيفون)</label>
+            <input id="pairUrlInput" readonly>
+            <button id="copyPairBtn">نسخ الرابط</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>أجهزة شاشة التسجيل المرتبطة</h2>
+          <div id="devicesList" style="display:grid;gap:8px"><small style="color:var(--muted)">لا توجد أجهزة مرتبطة بعد.</small></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 17 ANIMATIONS -->
+      <section class="tab-pane" id="tab-anims">
+        <div class="card">
+          <h2>حركات ومشاعر الروبوت (17 حالة)</h2>
+          <div class="grid4" id="animBtns"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: LIGHTING, RATIO & CAMERA -->
+      <section class="tab-pane" id="tab-visuals">
+        <div class="card">
+          <h2>نسبة العرض (Aspect Ratio)</h2>
+          <div class="grid4" id="ratioBtns">
+            <button data-ratio="9:16" class="active">9:16 عمودي</button>
+            <button data-ratio="16:9">16:9 أفقي</button>
+            <button data-ratio="19:6">19:6 عريض</button>
+            <button data-ratio="custom">مخصص</button>
+          </div>
+          <div class="grid2"><input id="ratioW" type="number" min="1" max="100" value="9" aria-label="العرض"><input id="ratioH" type="number" min="1" max="100" value="16" aria-label="الارتفاع"></div>
+        </div>
+        <div class="card">
+          <h2>زووم الكاميرا عن بُعد</h2>
+          <div class="grid3" id="zoomBtns">
+            <button data-zoom="close">🔍 مقرّب</button>
+            <button data-zoom="normal" class="active">🎥 قياسي</button>
+            <button data-zoom="wide">🌐 واسع</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>أنماط الإضاءة السينمائية</h2>
+          <div class="grid3" id="lightBtns">
+            <button data-light="studio_blue" class="active">💙 أزرق تقني</button>
+            <button data-light="royal_gold">✨ ذهبي فاخر</button>
+            <button data-light="violet_pulse">💜 بنفسجي هادئ</button>
+            <button data-light="warm_broadcast">🔥 دافئة</button>
+            <button data-light="minimal_dark">🌑 منخفضة</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="chkLowPerf" style="width:auto"> تفعيل وضع الأداء المنخفض لشاشة التسجيل</label>
+        </div>
+      </section>
+
+      <!-- TAB 5: CHART, TICKER & OVERLAY CARD -->
+      <section class="tab-pane" id="tab-overlays">
+        <div class="card">
+          <h2>الشارت المباشر (TradingView) على شاشة التسجيل</h2>
+          <div class="grid2">
+            <select id="selChart">
+              <option value="OANDA:XAUUSD">الذهب — XAUUSD</option>
+              <option value="FX:EURUSD">اليورو — EURUSD</option>
+              <option value="BITSTAMP:BTCUSD">بيتكوين — BTCUSD</option>
+              <option value="NASDAQ:NDX">ناسداك — NDX</option>
+              <option value="OANDA:US30USD">داو جونز — US30</option>
+            </select>
+            <button class="primary" id="applyChartBtn">تحديث الشارت على الآيفون</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>الشريط الإخباري التعليمي المتحرك</h2>
+          <input id="tickerInput" placeholder="بث تعليمي مباشر على تيك توك — لا نقدم توصيات مالية">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="primary" id="saveTickerBtn">تحديث النص</button>
+            <button id="showTickerBtn">إظهار الشريط</button>
+            <button id="hideTickerBtn">إخفاء الشريط</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>بطاقة تفاعل فورية على شاشة التسجيل (Overlay Card)</h2>
+          <div class="grid2">
+            <input id="ovTitle" placeholder="العنوان (مثال: ترحيب بمشاهد)">
+            <input id="ovBody" placeholder="النص (مثال: أهلاً بك يا أحمد في البث)">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button class="primary" id="sendOvBtn">إظهار البطاقة الآن</button>
+            <button id="clearOvBtn">إخفاء البطاقة</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: TOPICS -->
+      <section class="tab-pane" id="tab-topics">
+        <div class="card">
+          <h2>إدارة فقرات ومواضيع البث</h2>
+          <div class="grid2">
+            <input id="topicTitle" placeholder="عنوان الموضوع">
+            <input id="topicPrompt" placeholder="توجيه مختصر للمذيع">
+          </div>
+          <button class="primary" id="addTopicBtn" style="margin-top:10px">إضافة الموضوع</button>
+          <div id="topicsList" style="display:grid;gap:8px;margin-top:12px"></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: LOGS -->
+      <section class="tab-pane" id="tab-logs">
+        <div class="card">
+          <h2>سجل الأوامر والأحداث</h2>
+          <button id="refreshLogsBtn" style="margin-bottom:10px">تحديث السجل</button>
+          <div id="logsList" class="log"></div>
+        </div>
+      </section>
+
+      <!-- TAB 8: SETTINGS & API KEYS -->
+      <section class="tab-pane" id="tab-settings">
+        <div class="card">
+          <h2>النسخ الاحتياطي (الإعدادات والمواضيع، دون المفاتيح)</h2>
+          <button id="expBtn">تنزيل نسخة</button> <input id="impFile" type="file" accept="application/json">
+        </div>
+        <div class="card">
+          <h2>فحص جميع الخدمات</h2>
+          <button id="runCheckBtn">فحص الحالة الآن</button>
+          <div class="checks" id="checksGrid"></div>
+        </div>
+        <div class="card">
+          <h2>مفاتيح API (تُرسل للخلفية فقط وتُخفى تلقائياً)</h2>
+          <div class="grid2">
+            <div><label>DEEPSEEK_API_KEY</label><input id="kDeepseek" type="password" autocomplete="off" placeholder="sk-..."></div>
+            <div><label>ELEVENLABS_API_KEY</label><input id="kEleven" type="password" autocomplete="off" placeholder="xi-..."></div>
+            <div><label>ELEVENLABS_VOICE_ID</label><input id="kVoice" placeholder="dtZya8QgrkOnEbmiQOmI"></div>
+          </div>
+          <button class="primary" id="saveKeysBtn" style="margin-top:10px">حفظ المفاتيح بأمان</button>
+          <div class="msg" id="keysMsg">لا تُخزن المفاتيح في المتصفح أو GitHub.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const ANIMS = [
+      ["idle","انتظار"],["greeting","ترحيب"],["talking","حديث"],["listening","استماع"],
+      ["thinking","تفكير"],["explaining","شرح"],["pointing","إشارة"],["presenting","تقديم"],
+      ["celebrating","احتفال"],["thanking","شكر"],["surprised","تعجب"],["laughing","ضحك"],
+      ["serious","جدية"],["goodbye","وداع"],["error","خطأ"],["welcome_viewer","مشاهد جديد"],
+      ["gift_reaction","هدية"]
+    ];
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    let apiBase = localStorage.getItem("anm_api_url") || "";
+    let ownerToken = "", sessionId = "", ws = null, speakMode = "ask";
+    if (apiBase) $("apiInput").value = apiBase;
+
+    $("animBtns").innerHTML = ANIMS.map(([c, l]) => `<button data-anim="${c}">${l}</button>`).join("");
+    $("animBtns").onclick = e => {
+      const b = e.target.closest("[data-anim]"); if (!b) return;
+      wsSend({ command: "animation", animation: b.dataset.anim });
+      $("stAnim").textContent = b.dataset.anim;
+      $("liveMsg").textContent = "🎭 تم إرسال الحركة: " + b.dataset.anim;
+    };
+
+    document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn[data-tab]").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        $("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "recording") loadDevices();
+        if (btn.dataset.tab === "topics") loadTopics();
+        if (btn.dataset.tab === "logs") loadLogs();
+        if (btn.dataset.tab === "settings") runSetupCheck();
+      };
+    });
+
+    function authHeaders() { return { "Content-Type": "application/json", "Authorization": "Bearer " + ownerToken }; }
+    function wsSend(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(obj)); return true; }
+      $("liveMsg").textContent = "⚠️ WebSocket غير متصل.";
+      return false;
+    }
+    function setChip(id, label, ok) {
+      const el = $(id); el.textContent = (ok ? "● " : "○ ") + label; el.className = "chip " + (ok ? "ok" : "bad");
+    }
+
+    async function refreshStatus() {
+      try {
+        const r = await fetch(apiBase + "/api/v1/sessions/active", { headers: authHeaders() });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+        sessionId = d.session.id;
+        $("stSession").textContent = d.session.status;
+        $("stAuto").textContent = d.session.autopilot ? "يعمل" : "متوقف";
+        $("stTopic").textContent = d.session.current_topic || "—";
+        $("stMute").textContent = d.settings.muted ? "مكتوم" : "مفعّل";
+        $("stRatio").textContent = (d.settings.aspect_ratio || "9:16") + " / " + (d.settings.camera_zoom || "normal");
+        $("stAnim").textContent = d.settings.current_animation || "idle";
+        $("selChart").value = d.settings.tv_symbol || "OANDA:XAUUSD";
+        $("tickerInput").value = d.settings.ticker_text || "";
+        $("chkLowPerf").checked = Boolean(d.settings.low_perf);
+        $("rngSpeed").value = d.settings.voice_speed ?? 1;
+        $("lblSpeed").textContent = Number($("rngSpeed").value).toFixed(2);
+        $("rngVol").value = d.settings.voice_volume ?? 1;
+        $("lblVol").textContent = Math.round(Number($("rngVol").value) * 100);
+        setChip("cBackend", "Backend", true);
+        setChip("cRec", "شاشة التسجيل", d.display_connected);
+        setChip("cDeepseek", "DeepSeek", d.providers.deepseek);
+        setChip("cEleven", "ElevenLabs", d.providers.elevenlabs);
+        return true;
+      } catch (e) { $("loginMsg").textContent = "❌ " + e.message; return false; }
+    }
+
+    function connectWS() {
+      if (ws) try { ws.onclose = null; ws.close(); } catch {}
+      const u = new URL(apiBase);
+      u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
+      u.pathname = "/ws/sessions/" + sessionId;
+      ws = new WebSocket(u);
+      ws.onopen = () => { ws.send(JSON.stringify({ role: "controller", token: ownerToken })); setChip("cBackend", "Backend", true); };
+      ws.onmessage = e => {
+        const d = JSON.parse(e.data);
+        if (d.type === "connected") $("liveMsg").textContent = "✅ متصل بشاشة التسجيل مباشرة.";
+        if (d.type === "peer") setChip("cRec", "شاشة التسجيل", Boolean(d.display_connected));
+        if (d.type === "topic") $("stTopic").textContent = d.topic;
+        if (d.type === "animation") $("stAnim").textContent = d.animation;
+        if (d.type === "settings" && d.settings) {
+          $("stMute").textContent = d.settings.muted ? "مكتوم" : "مفعّل";
+          $("stRatio").textContent = (d.settings.aspect_ratio || "9:16") + " / " + (d.settings.camera_zoom || "normal");
+        }
+        if (d.type === "speech") $("liveMsg").textContent = "🔊 تم إرسال الصوت لشاشة التسجيل: " + (d.text || "").slice(0, 70);
+        if (d.type === "error") $("liveMsg").textContent = "⚠️ " + d.message;
+        if (d.type === "notice") $("liveMsg").textContent = "ℹ️ " + d.message;
+      };
+      const sock = ws;
+      const beat = setInterval(() => { if (sock.readyState === WebSocket.OPEN) sock.send('{"command":"ping"}'); }, 20000);
+      sock.addEventListener("close", () => clearInterval(beat));
+      ws.onclose = () => {
+        setChip("cBackend", "Backend", false);
+        setTimeout(() => { if (ownerToken && sessionId) connectWS(); }, 3000);
+      };
+    }
+
+    $("connectBtn").onclick = async () => {
+      apiBase = $("apiInput").value.trim().replace(/\/+$/, "");
+      ownerToken = $("tokenInput").value.trim();
+      if (!apiBase || !ownerToken) { $("loginMsg").textContent = "أدخل رابط الخلفية ورمز المالك."; return; }
+      localStorage.setItem("anm_api_url", apiBase);
+      if (!(await refreshStatus())) return;
+      $("loginView").classList.add("hidden");
+      $("studioApp").classList.remove("hidden");
+      connectWS(); loadTopics();
+    };
+
+    $("modeAsk").onclick = () => { speakMode = "ask"; $("modeAsk").classList.add("active"); $("modeDirect").classList.remove("active"); };
+    $("modeDirect").onclick = () => { speakMode = "direct"; $("modeDirect").classList.add("active"); $("modeAsk").classList.remove("active"); };
+    $("sendSay").onclick = () => {
+      const text = $("sayText").value.trim(); if (!text) return;
+      if (wsSend({ command: "say", text, mode: speakMode })) $("sayText").value = "";
+    };
+    $("quickPhrases").onclick = e => {
+      const b = e.target.closest("[data-q]"); if (!b) return;
+      wsSend({ command: "say", text: b.dataset.q, mode: "direct", animation: b.dataset.a });
+    };
+    $("btnAuto").onclick = () => wsSend({ command: "autopilot_start" });
+    $("btnPause").onclick = () => wsSend({ command: "pause" });
+    $("btnResume").onclick = () => wsSend({ command: "resume" });
+    $("btnNext").onclick = () => wsSend({ command: "next" });
+    $("btnStop").onclick = () => wsSend({ command: "stop" });
+
+    // Audio & remote display controls
+    $("rngSpeed").oninput = () => $("lblSpeed").textContent = Number($("rngSpeed").value).toFixed(2);
+    $("rngVol").oninput = () => $("lblVol").textContent = Math.round(Number($("rngVol").value) * 100);
+    $("saveAudioBtn").onclick = () => wsSend({ command: "settings", settings: { voice_speed: Number($("rngSpeed").value), voice_volume: Number($("rngVol").value) } });
+    $("btnMute").onclick = $("rcMute").onclick = () => wsSend({ command: "display_cmd", action: "mute" });
+    $("btnUnmute").onclick = $("rcUnmute").onclick = () => wsSend({ command: "display_cmd", action: "unmute" });
+    $("btnStopAudio").onclick = $("rcStopAudio").onclick = () => wsSend({ command: "display_cmd", action: "stop_audio" });
+    $("rcReload").onclick = () => wsSend({ command: "display_cmd", action: "reload" });
+    $("rcSafeOn").onclick = () => wsSend({ command: "settings", settings: { safe_area: true } });
+    $("rcSafeOff").onclick = () => wsSend({ command: "settings", settings: { safe_area: false } });
+
+    // Visuals
+    $("ratioBtns").onclick = e => {
+      const b = e.target.closest("[data-ratio]"); if (!b) return;
+      document.querySelectorAll("#ratioBtns button").forEach(x => x.classList.remove("active")); b.classList.add("active");
+      wsSend({ command: "settings", settings: { aspect_ratio: b.dataset.ratio, custom_ratio_w: Number($("ratioW").value), custom_ratio_h: Number($("ratioH").value) } });
+    };
+    $("zoomBtns").onclick = e => {
+      const b = e.target.closest("[data-zoom]"); if (!b) return;
+      document.querySelectorAll("#zoomBtns button").forEach(x => x.classList.remove("active")); b.classList.add("active");
+      wsSend({ command: "settings", settings: { camera_zoom: b.dataset.zoom } });
+    };
+    $("lightBtns").onclick = e => {
+      const b = e.target.closest("[data-light]"); if (!b) return;
+      document.querySelectorAll("#lightBtns button").forEach(x => x.classList.remove("active")); b.classList.add("active");
+      wsSend({ command: "settings", settings: { lighting_preset: b.dataset.light } });
+    };
+    $("chkLowPerf").onchange = () => wsSend({ command: "settings", settings: { low_perf: $("chkLowPerf").checked } });
+
+    // Chart, Ticker, Overlay Card
+    $("applyChartBtn").onclick = () => wsSend({ command: "settings", settings: { tv_symbol: $("selChart").value } });
+    $("saveTickerBtn").onclick = () => wsSend({ command: "settings", settings: { ticker_text: $("tickerInput").value.trim(), ticker_visible: true } });
+    $("showTickerBtn").onclick = () => wsSend({ command: "settings", settings: { ticker_visible: true } });
+    $("hideTickerBtn").onclick = () => wsSend({ command: "settings", settings: { ticker_visible: false } });
+    $("sendOvBtn").onclick = () => wsSend({ command: "overlay_card", title: $("ovTitle").value.trim(), body: $("ovBody").value.trim() });
+    $("clearOvBtn").onclick = () => wsSend({ command: "clear_overlay" });
+
+    // Pairing
+    $("genPairBtn").onclick = async () => {
+      const r = await fetch(apiBase + `/api/v1/sessions/${sessionId}/pair-code`, { method: "POST", headers: authHeaders() });
+      const d = await r.json(); if (!r.ok) return;
+      const u = new URL("display.html", location.href);
+      u.searchParams.set("api", apiBase); u.searchParams.set("session", sessionId); u.searchParams.set("pair", d.pair_code);
+      $("pairCodeText").textContent = d.pair_code; $("pairUrlInput").value = u.toString(); $("pairBox").classList.remove("hidden");
+    };
+    $("copyPairBtn").onclick = async () => {
+      await navigator.clipboard.writeText($("pairUrlInput").value);
+      $("copyPairBtn").textContent = "✅ تم النسخ"; setTimeout(() => $("copyPairBtn").textContent = "نسخ الرابط", 2000);
+    };
+    $("newSessBtn").onclick = async () => {
+      const r = await fetch(apiBase + "/api/v1/sessions", { method: "POST", headers: authHeaders(), body: JSON.stringify({}) });
+      if (r.ok) { await refreshStatus(); connectWS(); $("pairBox").classList.add("hidden"); }
+    };
+
+    async function loadDevices() {
+      const r = await fetch(apiBase + "/api/v1/devices", { headers: authHeaders() });
+      const d = await r.json();
+      $("devicesList").innerHTML = (d.devices || []).map(dev => `
+        <div class="log-item">
+          <div><strong>${esc(dev.label)}</strong> — ${dev.connected ? "🟢 متصل" : "⚪ غير متصل"} ${dev.revoked ? "(ملغي)" : ""}</div>
+          ${dev.revoked ? "" : `<button class="danger" onclick="revokeDev('${esc(dev.id)}')">إلغاء</button>`}
+        </div>`).join("") || `<small style="color:var(--muted)">لا توجد أجهزة مرتبطة بعد.</small>`;
+    }
+    window.revokeDev = async id => { await fetch(apiBase + `/api/v1/devices/${id}/revoke`, { method: "POST", headers: authHeaders() }); loadDevices(); };
+
+    async function loadTopics() {
+      const r = await fetch(apiBase + "/api/v1/topics", { headers: authHeaders() });
+      const d = await r.json();
+      $("topicsList").innerHTML = (d.topics || []).map(t => `
+        <div class="log-item">
+          <div><strong>${esc(t.title)}</strong><br><small style="color:var(--muted)">${esc(t.prompt || "")}</small></div>
+          <button class="danger" onclick="delTopic(${t.id})">حذف</button>
+        </div>`).join("");
+    }
+    $("addTopicBtn").onclick = async () => {
+      const title = $("topicTitle").value.trim(); if (!title) return;
+      await fetch(apiBase + "/api/v1/topics", { method: "POST", headers: authHeaders(), body: JSON.stringify({ title, prompt: $("topicPrompt").value.trim() }) });
+      $("topicTitle").value = ""; $("topicPrompt").value = ""; loadTopics();
+    };
+    window.delTopic = async id => { await fetch(apiBase + `/api/v1/topics/${id}`, { method: "DELETE", headers: authHeaders() }); loadTopics(); };
+
+    async function loadLogs() {
+      const r = await fetch(apiBase + "/api/v1/events?limit=40", { headers: authHeaders() });
+      const d = await r.json();
+      $("logsList").innerHTML = (d.events || []).map(ev => `<div class="log-item"><span>${esc(ev.message)}</span><span class="src">${esc(ev.source)}</span></div>`).join("") || `<small style="color:var(--muted)">لا توجد أحداث.</small>`;
+    }
+    $("refreshLogsBtn").onclick = loadLogs;
+
+    async function runSetupCheck() {
+      const r = await fetch(apiBase + "/api/v1/setup/status", { headers: authHeaders() });
+      const d = await r.json(); if (!r.ok) return;
+      $("checksGrid").innerHTML = Object.entries(d.checks).map(([k, v]) =>
+        `<div class="chk ${v.ok ? "ok" : "bad"}"><strong>${v.ok ? "✅" : "❌"} ${esc(k)}</strong><br><small style="color:var(--muted)">${esc(v.detail)}</small></div>`
+      ).join("");
+    }
+    $("expBtn").onclick = async () => {
+      const r = await fetch(apiBase + "/api/v1/backup", { headers: authHeaders() }); if (!r.ok) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await r.blob()); a.download = "an-mustashar-backup.json"; a.click();
+    };
+    $("impFile").onchange = async e => {
+      const f = e.target.files[0];
+      if (!f || !confirm("استبدال المواضيع والإعدادات الحالية؟")) return;
+      const r = await fetch(apiBase + "/api/v1/backup", { method: "POST", headers: authHeaders(), body: await f.text() });
+      alert(r.ok ? "تمت الاستعادة" : "ملف غير صالح"); e.target.value = "";
+    };
+    $("runCheckBtn").onclick = runSetupCheck;
+    $("saveKeysBtn").onclick = async () => {
+      const body = {};
+      if ($("kDeepseek").value.trim()) body.deepseek_api_key = $("kDeepseek").value.trim();
+      if ($("kEleven").value.trim()) body.elevenlabs_api_key = $("kEleven").value.trim();
+      if ($("kVoice").value.trim()) body.elevenlabs_voice_id = $("kVoice").value.trim();
+      if (!Object.keys(body).length) { $("keysMsg").textContent = "أدخل مفتاحاً واحداً على الأقل."; return; }
+      const r = await fetch(apiBase + "/api/v1/providers", { method: "POST", headers: authHeaders(), body: JSON.stringify(body) });
+      if (r.ok) {
+        $("kDeepseek").value = ""; $("kEleven").value = "";
+        $("keysMsg").textContent = "✅ تم حفظ المفاتيح بأمان على الخلفية.";
+        runSetupCheck(); refreshStatus();
+      }
+    };
+  </script>
+</body>
+</html>
