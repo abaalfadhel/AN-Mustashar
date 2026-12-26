@@ -1,0 +1,29 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c0a09;color:#f3ece0;font:15px/1.6 system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;display:grid;place-items:center}
+#gear{position:fixed;top:10px;inset-inline-end:10px;z-index:5;width:44px;height:44px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:20px}
+#caption{position:fixed;bottom:12px;inset-inline:12px;z-index:4;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000,0 0 8px #000}
+#panel{position:fixed;bottom:0;inset-inline:0;max-height:72%;overflow:auto;z-index:6;background:#171310f5;border-radius:18px 18px 0 0;padding:14px;max-width:640px;margin:auto}
+#panel[hidden],#gear[hidden]{display:none}
+details{background:#221c17;border-radius:12px;padding:8px 12px;margin-bottom:8px}
+summary{font-weight:700}
+label{display:block;margin:6px 0}
+input,select,textarea{display:block;width:100%;padding:9px;border-radius:8px;border:1px solid #4a3f33;background:#0f0c0a;color:inherit;font:inherit}
+input[type=checkbox]{display:inline;width:auto;margin-inline-end:6px}
+button{font:inherit;color:#fff;background:#8a6420;border:0;border-radius:8px;padding:9px 13px;margin:4px 0 0 4px}
+button.stop{background:#a3293f}
+a{color:#ffc25c}
+#status{min-height:1.6em;color:#ffc25c;margin:4px 0}
+small{opacity:.75;display:block}
+.disclosure{color:#e7c474;font-size:.82rem;margin-bottom:6px}
+.back-link{display:inline-block;margin-inline-start:8px;font-size:.9rem;text-decoration:none}
+.home-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;text-align:center;gap:14px;overflow:auto;height:100%}
+.home-stage h1{margin:0;font-size:1.55rem;color:#ffc25c}
+.home-sub{margin:0;opacity:.85;max-width:440px;font-size:.95rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;width:100%;max-width:560px;margin-top:6px}
+.card{display:flex;flex-direction:column;gap:8px;background:#1b1511;border:1px solid #4a3f33;border-radius:18px;padding:18px;color:inherit;text-decoration:none;text-align:center;transition:border-color .15s,transform .15s}
+.card:hover,.card:focus-visible{border-color:#ffc25c;transform:translateY(-2px)}
+.card strong{font-size:1.25rem;color:#ffc25c}
+.card span{font-size:.9rem;opacity:.85}
+.card em{font-style:normal;font-size:.78rem;color:#d8c7a8;background:#2a2119;border-radius:999px;padding:4px 10px;align-self:center}
+.home-note{font-size:.8rem;opacity:.75;max-width:480px;margin:6px 0 0}
