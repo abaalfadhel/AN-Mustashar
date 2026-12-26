@@ -2,7 +2,7 @@ name: Deploy static frontend to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -26,9 +26,8 @@ jobs:
 
       - name: Assemble static site
         run: |
-          mkdir -p _site/studio
+          mkdir -p _site
           cp -a frontend/. _site/
-          cp -a studio/. _site/studio/
           touch _site/.nojekyll
 
       - name: Configure Pages
