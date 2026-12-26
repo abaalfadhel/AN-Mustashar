@@ -82,6 +82,8 @@ def _effective_elevenlabs() -> tuple[str, str, str]:
 
 def _providers_masked_view() -> dict[str, dict[str, Any]]:
     mapping = {
+        "gemini_api_key": (settings.gemini_api_key, True),
+        "gemini_model": (settings.gemini_model, False),
         "deepseek_api_key": (settings.deepseek_api_key, True),
         "deepseek_base_url": (settings.deepseek_base_url, False),
         "deepseek_model": (settings.deepseek_model, False),
@@ -139,6 +141,7 @@ def _status_snapshot(session_id: str | None = None) -> dict[str, Any]:
     session = db.get_session(session_id) if session_id else db.get_active_session()
     sid = session["id"] if session else None
     ds_key, _, _ = _effective_deepseek()
+    gemini_key = settings.gemini_api_key
     el_key, el_voice, el_model = _effective_elevenlabs()
     st = db.get_settings()
     return {
@@ -149,6 +152,7 @@ def _status_snapshot(session_id: str | None = None) -> dict[str, Any]:
         "version": __version__,
         "providers": {
             "deepseek": bool(ds_key),
+            "gemini": bool(gemini_key),
             "elevenlabs": bool(el_key),
         },
         "voice": {
@@ -479,6 +483,7 @@ async def import_backup(data: dict[str, Any]):
 @app.get("/health")
 async def health():
     ds_key, _, _ = _effective_deepseek()
+    gemini_key = settings.gemini_api_key
     el_key, _, _ = _effective_elevenlabs()
     return {
         "status": "ok",
@@ -488,6 +493,7 @@ async def health():
         "auth_configured": bool(settings.owner_access_token),
         "providers_configured": {
             "deepseek": bool(ds_key),
+            "gemini": bool(gemini_key),
             "elevenlabs": bool(el_key),
         },
         "active_session": bool(db.get_active_session()),
@@ -504,7 +510,8 @@ async def setup_status():
         "checks": {
             "backend": {"ok": True, "detail": f"FastAPI v{__version__} يعمل"},
             "database": {"ok": True, "detail": f"SQLite WAL ({settings.effective_db_path})"},
-            "deepseek": {"ok": bool(ds_key), "detail": f"النموذج: {ds_model}" if ds_key else "أضف DEEPSEEK_API_KEY"},
+            "gemini": {"ok": bool(settings.gemini_api_key), "detail": f"النموذج: {settings.gemini_model}" if settings.gemini_api_key else "أضف GEMINI_API_KEY"},
+            "deepseek": {"ok": bool(ds_key), "detail": f"النموذج: {ds_model}" if ds_key else "اختياري — يُستخدم عند عدم ضبط Gemini"},
             "elevenlabs": {"ok": bool(el_key), "detail": f"الصوت: {el_voice} ({el_model})" if el_key else "أضف ELEVENLABS_API_KEY"},
             "websocket": {"ok": True, "detail": "المسار /ws/sessions/{id} جاهز"},
             "recording_screen": {"ok": disp, "detail": "شاشة التسجيل متصلة الآن" if disp else "أنشئ رمز ربط وافتحه على الآيفون"},
