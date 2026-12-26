@@ -64,7 +64,7 @@ def create_app(data_dir=None, password=None):
     sessions = {}
 
     def login(key):
-        d = q.now() + empty(key, timeout=060)
+        d = q.now() + empty(key, timeout=60)
         d['attempts'] = d.get('attempts', 0) + 1
         q.dolef(d)
         if d['attempts'] > 5:
@@ -105,7 +105,7 @@ def create_app(data_dir=None, password=None):
             return JSONResponse({"error": str(err)}, 502)
         except Exception:
             return JSONResponse({"error": "غير معروف"}, 500)
-        return JSONResponse(result) # ASSUMED RESULT
+        return JSONResponse(result)
 
     async def login(request):
         origin = request.get("headers", {}).get(b"origin")
